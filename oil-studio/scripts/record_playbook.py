@@ -21,8 +21,18 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 from urllib.parse import urlsplit
 
-from record_playbook_browser import StageWindowHost, action_point, browser_call, comparable_urls_match, inject_hud, inspect_page, message, open_tab, page_metrics, run_action, selector_point, switch_tab, to_window_point, wait_for_render_stability
+from record_playbook_browser import StageWindowHost, action_point, browser_call, comparable_urls_match, inject_hud, inspect_page, message, open_tab, page_metrics, run_action, run_isolated_script, selector_point, switch_tab, to_window_point, wait_for_render_stability, warmup_page
 from record_playbook_bridge import BrowserBridge, activate as activate_bridge
+from record_playbook_support import (
+    AUTO_ZOOM_MODES as _AUTO_ZOOM_MODES,
+    CHROME_CROP_MODES as _CHROME_CROP_MODES,
+    LOCAL_SERVER_TOKEN,
+    LocalAssetServer,
+    cli_supports_option,
+    compute_browser_chrome_crop as _compute_browser_chrome_crop,
+    resolve_local_server_urls,
+    resolved_chrome_crop_spec,
+)
 
 
 class PlaybookError(Exception):
@@ -33,6 +43,8 @@ ACTIONS = {"open", "click", "move", "scroll", "wheel", "input", "press", "eval",
 POINTER_ACTIONS = {"click", "move", "input", "wheel"}
 POSITIONS = {"top-right", "bottom-left", "top-left"}
 HOSTS = {"stage-window", "cdp", "browser", "ego-browser"}
+AUTO_ZOOM_MODES = set(_AUTO_ZOOM_MODES)
+CHROME_CROP_MODES = set(_CHROME_CROP_MODES)
 # Text that must never be recorded: automation control bars and cursor captions of agent browsers, and
 # browser prompts that cover the page. Matched in the pre-recording window snapshot after removing
 # whitespace and case; `browser.preflightForbid` replaces the list.
@@ -106,6 +118,14 @@ def validate_playbook(book: dict[str, Any]) -> None:
     require(isinstance(page_ref, str) and (page_ref == "user" or re.fullmatch(r"p[1-9][0-9]*", page_ref)),
         "browserPageFormat")
     require(isinstance(browser.get("cropBrowserChrome", True), bool), "cropBrowserChromeBoolean")
+    validate_chrome_crop(browser.get("chromeCrop"))
+    require("warmupTabs" not in browser or isinstance(browser["warmupTabs"], bool), "warmupTabsBoolean")
+    if "setupScript" in browser:
+        require(isinstance(browser["setupScript"], str) and bool(browser["setupScript"].strip()), "setupScriptNonempty")
+    local_server = browser.get("localServer")
+    has_local_server = local_server is not None
+    if has_local_server:
+        validate_local_server(local_server)
     preflight_seconds = browser.get("preflightSeconds", 0)
     require(isinstance(preflight_seconds, (int, float)) and math.isfinite(preflight_seconds)
         and 0 <= preflight_seconds <= 10, "preflightSecondsRange")
@@ -119,10 +139,12 @@ def validate_playbook(book: dict[str, Any]) -> None:
         and bool(browser["scratchDir"].strip()), "scratchDirectoryNonempty")
     tabs = browser.get("tabs", [])
     require(isinstance(tabs, list) and all(isinstance(tab, dict) and isinstance(tab.get("id"), str) and tab["id"].strip()
-        and tab["id"] != "main" and isinstance(tab.get("url"), str) and tab["url"].startswith(("https://", "http://"))
+        and tab["id"] != "main" and is_allowed_page_url(tab.get("url"), allow_local_token=has_local_server)
+        and ("setupScript" not in tab or (isinstance(tab["setupScript"], str) and bool(tab["setupScript"].strip())))
         for tab in tabs) and len({tab["id"] for tab in tabs}) == len(tabs), "browserTabs")
     require(not tabs or host != "stage-window", "tabsNeedBrowser")
     tab_ids = {"main", *(tab["id"] for tab in tabs)}
+    require("autoZoom" not in book or book["autoZoom"] in AUTO_ZOOM_MODES, "autoZoomInvalid")
     settings = book.get("settings")
     require(settings is None or isinstance(settings, dict) and bool(settings), "settingsObject")
     attach = book.get("attach")
@@ -149,7 +171,7 @@ def validate_playbook(book: dict[str, Any]) -> None:
         actions = beat.get("actions", [])
         require(isinstance(actions, list), "beatActionsArray", identifier=identifier)
         for action_index, action in enumerate(actions):
-            validate_action(identifier, action_index, action)
+            validate_action(identifier, action_index, action, allow_local_token=has_local_server)
             if action.get("action", action.get("type")) == "switchTab":
                 prefix = message("actionPrefix", beat_id=identifier, index=action_index)
                 require(host != "stage-window", "tabsNeedBrowser")
@@ -250,6 +272,56 @@ def is_nonnegative_number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and value >= 0
 
 
+def is_allowed_page_url(value: Any, *, allow_local_token: bool = False) -> bool:
+    if not isinstance(value, str):
+        return False
+    if value.startswith(("https://", "http://")):
+        return True
+    return allow_local_token and value.startswith(LOCAL_SERVER_TOKEN)
+
+
+def validate_chrome_crop(value: Any) -> None:
+    if value is None:
+        return
+    if isinstance(value, str):
+        require(value in CHROME_CROP_MODES, "chromeCropInvalid")
+        return
+    require(isinstance(value, dict) and len(value) == 1, "chromeCropInvalid")
+    if "topFraction" in value:
+        frac = value["topFraction"]
+        require(is_nonnegative_number(frac) and frac < 0.5, "chromeCropInvalid")
+        return
+    if "topPx" in value:
+        px = value["topPx"]
+        require(is_nonnegative_number(px), "chromeCropInvalid")
+        return
+    fail("chromeCropInvalid")
+
+
+def validate_local_server(value: Any) -> None:
+    require(isinstance(value, dict), "localServerInvalid")
+    root = value.get("root")
+    require(isinstance(root, str) and bool(root.strip()) and Path(root).expanduser().is_dir(), "localServerInvalid")
+    mount = value.get("mount", "/demo")
+    require(isinstance(mount, str) and mount.startswith("/") and not mount.endswith("//"), "localServerInvalid")
+
+
+def compute_browser_chrome_crop(
+    browser_cfg: dict[str, Any],
+    metrics: dict[str, Any],
+    *,
+    snapshot: Optional[dict[str, Any]] = None,
+    page_url: Optional[str] = None,
+) -> tuple[Optional[float], dict[str, Any]]:
+    try:
+        return _compute_browser_chrome_crop(browser_cfg, metrics, snapshot=snapshot, page_url=page_url)
+    except ValueError as exc:
+        key = str(exc)
+        if key in ("browserViewportInvalid", "browserCropInvalid"):
+            fail(key)
+        raise
+
+
 # While more than this remains, the wait re-reads the recorder clock instead of trusting wall time.
 TIMED_ACTION_RESYNC_MS = 1000.0
 # Longest single sleep between recorder clock reads.
@@ -279,13 +351,13 @@ def wait_until_recorded_ms(target_ms: float, recording_status: Callable[[], dict
         return status
 
 
-def validate_action(beat_id: str, index: int, action: Any) -> None:
+def validate_action(beat_id: str, index: int, action: Any, *, allow_local_token: bool = False) -> None:
     prefix = message("actionPrefix", beat_id=beat_id, index=index)
     require(isinstance(action, dict), "actionObject", prefix=prefix)
     kind = action.get("action", action.get("type"))
     require(kind in ACTIONS, "actionUnsupported", prefix=prefix)
     if kind == "open":
-        require(isinstance(action.get("url"), str) and action["url"].startswith(("https://", "http://")),
+        require(is_allowed_page_url(action.get("url"), allow_local_token=allow_local_token),
             "actionOpenURL", prefix=prefix)
     elif kind in ("click", "move"):
         selector = action.get("selector")
@@ -522,6 +594,7 @@ def main() -> int:
     report: dict[str, Any] = {"ok": False, "playbook": str(args.playbook), "phases": []}
     stage_host: Optional[StageWindowHost] = None
     bridge: Optional[BrowserBridge] = None
+    local_server: Optional[LocalAssetServer] = None
     report_path_valid = False
     previous_sigterm = None
     try:
@@ -551,11 +624,20 @@ def main() -> int:
             return 0
         if args.rehearse:
             require(shutil.which("node") is not None, "nodeUnavailable")
+            rehearse_browser = book.get("browser") or {}
+            if rehearse_browser.get("localServer"):
+                ls_cfg = rehearse_browser["localServer"]
+                local_server = LocalAssetServer(Path(ls_cfg["root"]), ls_cfg.get("mount", "/demo"))
+                base_url = local_server.start()
+                resolve_local_server_urls(book, base_url)
+                report["localServer"] = {"baseUrl": base_url}
             first_url = book["beats"][0]["actions"][0]["url"]
             with tempfile.TemporaryDirectory(prefix="oil-studio-rehearse-") as scratch:
                 stage_host = StageWindowHost.start(first_url, Path(scratch) / "stage-host")
                 bridge = open_bridge("stage-window", Path(scratch), stage_host=stage_host)
                 wait_for_render_stability()
+                if rehearse_browser.get("setupScript"):
+                    run_isolated_script(None, rehearse_browser["setupScript"])
                 source = {"width": 1920, "height": 1080}
                 report["rehearsal"] = []
                 for beat_index, beat in enumerate(book["beats"]):
@@ -587,6 +669,12 @@ def main() -> int:
         require(attach is None or args.export is None, "attachExportUnsupported")
         require(args.export is None or args.export.suffix.lower() == ".mp4", "exportExtension")
         require(args.export is None or not args.export.expanduser().exists(), "exportExists")
+        if browser_cfg.get("localServer"):
+            ls_cfg = browser_cfg["localServer"]
+            local_server = LocalAssetServer(Path(ls_cfg["root"]), ls_cfg.get("mount", "/demo"))
+            base_url = local_server.start()
+            resolve_local_server_urls(book, base_url)
+            report["localServer"] = {"baseUrl": base_url}
         first_url = book["beats"][0]["actions"][0]["url"]
         space = None
         if host == "browser":
@@ -602,6 +690,8 @@ def main() -> int:
             if not comparable_urls_match(browser_call(space, "return await page.url();", page_ref=page_ref), first_url):
                 browser_call(space, f'await page.goto({json.dumps(first_url)}); await page.waitForLoadState("domcontentloaded"); return true;',
                     timeout=120, page_ref=page_ref)
+        if browser_cfg.get("setupScript"):
+            run_isolated_script(space, browser_cfg["setupScript"], page_ref=page_ref)
         browser_state = browser_call(space, '''const metrics = await page.evaluate(() => ({ innerWidth, innerHeight, outerWidth, outerHeight }));
 const tabs = await task.tabs();
 return { pageTitle: await page.title(), pageUrl: await page.url(), pageLabel: page.label,
@@ -610,13 +700,24 @@ return { pageTitle: await page.title(), pageUrl: await page.url(), pageLabel: pa
         page_title = actual_page_title(browser_state, book["source"])
         if stage_host is not None:
             require(browser_state.get("activeTabMatchesPage"), "stagePageUnavailable")
-        # Extra tabs open before recording, in the background, so switching to them later is instant.
-        for tab in browser_cfg.get("tabs", []):
+        tabs_cfg = browser_cfg.get("tabs", [])
+        warmup_tabs = browser_cfg.get("warmupTabs", bool(tabs_cfg))
+        for tab in tabs_cfg:
             open_tab(tab["id"], tab["url"])
-        if browser_cfg.get("tabs"):
+            if warmup_tabs or tab.get("setupScript"):
+                switch_tab(tab["id"])
+                if tab.get("setupScript"):
+                    run_isolated_script(space, tab["setupScript"], page_ref=page_ref)
+                if warmup_tabs:
+                    warmup_page(space, page_ref=page_ref)
+        if tabs_cfg:
             switch_tab("main")
+            if warmup_tabs:
+                warmup_page(space, page_ref=page_ref)
+        elif browser_cfg.get("warmupTabs") is True:
+            warmup_page(space, page_ref=page_ref)
         report["browser"] = {"host": host, "page": browser_state.get("pageLabel"), "url": first_url, "title": page_title,
-            "activeTab": browser_state.get("activeTabMatchesPage", False), "tabs": [tab["id"] for tab in browser_cfg.get("tabs", [])]}
+            "activeTab": browser_state.get("activeTabMatchesPage", False), "tabs": [tab["id"] for tab in tabs_cfg]}
         report["phases"].append("browserPrepared")
 
         source_match = source_match_for_page(book["source"], page_title)
@@ -632,6 +733,17 @@ return { pageTitle: await page.title(), pageUrl: await page.url(), pageLabel: pa
         if isinstance(transitions, dict):
             transitions.setdefault("style", "dissolve")
             transitions.setdefault("spanMs", 250)
+        run_preflight = preflight_enabled(browser_cfg)
+        require(not args.preflight_only or run_preflight, "preflightOnlyNeedsPreflight")
+        chrome_spec = resolved_chrome_crop_spec(browser_cfg)
+        needs_snapshot = run_preflight or (stage_host is None and chrome_spec == "tab-bar-only")
+        preflight_frame: Optional[Path] = None
+        snapshot: Optional[dict[str, Any]] = None
+        if needs_snapshot:
+            # A window snapshot, not a short take: no project is created and the editor keeps what it shows.
+            preflight_frame = scratch / f"preflight-{uuid.uuid4().hex}.png"
+            snapshot = run_cli(args.cli, "record", "screenshot", "--source", source["id"], "--text", "--out", str(preflight_frame))
+
         visible_top = 0.0
         if stage_host is not None:
             style = settings.setdefault("style", {})
@@ -641,25 +753,18 @@ return { pageTitle: await page.title(), pageUrl: await page.url(), pageLabel: pa
             report["stageWindow"] = {"borderless": True, "contentSize": {"width": 1920, "height": 1080},
                 "nonActivating": True, "systemMouse": False, "chrome": False}
             report["browserChromeCrop"] = style["cropNormalized"]
-        elif browser_cfg.get("cropBrowserChrome", True):
-            metrics = browser_state["metrics"]
-            require(metrics["outerHeight"] > 0 and 0 < metrics["innerHeight"] <= metrics["outerHeight"],
-                "browserViewportInvalid")
-            chrome_y = max(0.0, (metrics["outerHeight"] - metrics["innerHeight"]) / metrics["outerHeight"])
-            require(chrome_y < 1, "browserCropInvalid")
-            style = settings.setdefault("style", {})
-            require(isinstance(style, dict), "browserStyleObject")
-            style["cropNormalized"] = {"x": 0, "y": chrome_y, "width": 1, "height": 1 - chrome_y}
-            style.setdefault("screenRadius", 12)
-            report["browserChromeCrop"] = style["cropNormalized"]
-            visible_top = chrome_y
+        else:
+            chrome_y, crop_meta = compute_browser_chrome_crop(
+                browser_cfg, browser_state["metrics"], snapshot=snapshot, page_url=browser_state.get("pageUrl") or first_url)
+            if chrome_y is not None:
+                style = settings.setdefault("style", {})
+                require(isinstance(style, dict), "browserStyleObject")
+                style["cropNormalized"] = {"x": 0, "y": chrome_y, "width": 1, "height": 1 - chrome_y}
+                style.setdefault("screenRadius", 12)
+                report["browserChromeCrop"] = {**style["cropNormalized"], **crop_meta}
+                visible_top = chrome_y
 
-        run_preflight = preflight_enabled(browser_cfg)
-        require(not args.preflight_only or run_preflight, "preflightOnlyNeedsPreflight")
-        if run_preflight:
-            # A window snapshot, not a short take: no project is created and the editor keeps what it shows.
-            preflight_frame = scratch / f"preflight-{uuid.uuid4().hex}.png"
-            snapshot = run_cli(args.cli, "record", "screenshot", "--source", source["id"], "--text", "--out", str(preflight_frame))
+        if run_preflight and snapshot is not None and preflight_frame is not None:
             recognized = ocr_text(snapshot, visible_top=visible_top)
             preflight_contains = browser_cfg.get("preflightContains", [])
             forbidden = preflight_forbidden(recognized, browser_cfg.get("preflightForbid", DEFAULT_PREFLIGHT_FORBID))
@@ -676,7 +781,20 @@ return { pageTitle: await page.title(), pageUrl: await page.url(), pageLabel: pa
                 print(json.dumps(report, ensure_ascii=False, indent=2))
                 return 0
 
-        started = run_cli(args.cli, *record_start_arguments(source["id"], attach))
+        auto_zoom_mode = book.get("autoZoom", "replace")
+        start_args = record_start_arguments(source["id"], attach)
+        if auto_zoom_mode == "off" and cli_supports_option(args.cli, ["record", "start"], "no-auto-zoom"):
+            start_args.append("--no-auto-zoom")
+        style_cfg = (book.get("settings") or {}).get("style") or {}
+        if isinstance(style_cfg, dict):
+            default_zoom = style_cfg.get("defaultZoomLevel")
+            if isinstance(default_zoom, (int, float)) and not isinstance(default_zoom, bool) \
+                    and 1 <= default_zoom <= 3 and cli_supports_option(args.cli, ["record", "start"], "default-zoom-level"):
+                start_args += ["--default-zoom-level", str(default_zoom)]
+            if attach is None and style_cfg.get("pointerClickVisible") is False \
+                    and cli_supports_option(args.cli, ["record", "start"], "no-click-ripple"):
+                start_args.append("--no-click-ripple")
+        started = run_cli(args.cli, *start_args)
         recording = True
         if isinstance(started.get("plan"), dict):
             report["planProjection"] = started["plan"]
@@ -766,44 +884,61 @@ return { pageTitle: await page.title(), pageUrl: await page.url(), pageLabel: pa
         with tempfile.TemporaryDirectory(prefix="oil-studio-playbook-") as temporary:
             temp = Path(temporary)
             pending = False
-            if has_recorded_intents and attach is None:
-                idle_result = run_cli(args.cli, "idle", project, "--threshold", "1000", "--keep", "350", "--submit", timeout=600)
-                report["idleSubmission"] = idle_result
-                pending |= idle_result.get("autoApplied") is False and bool(idle_result.get("pauses"))
+            # Apply settings BEFORE idle refinement so rebuilt auto-zooms inherit defaultZoomLevel and style.
             if book.get("settings"):
                 settings_file = temp / "settings.json"
                 settings_file.write_text(json.dumps({"schemaVersion": 1, "settings": book["settings"]}, ensure_ascii=False), encoding="utf-8")
                 result = run_cli(args.cli, "settings", "apply", project, str(settings_file))
                 report["settings"] = result
                 pending |= result.get("autoApplied") is False and result.get("changed", True) is not False
-            if zoom_rows:
+            if has_recorded_intents and attach is None:
+                idle_result = run_cli(args.cli, "idle", project, "--threshold", "1000", "--keep", "350", "--submit", timeout=600)
+                report["idleSubmission"] = idle_result
+                pending |= idle_result.get("autoApplied") is False and bool(idle_result.get("pauses"))
+            plan_zooms: list[dict[str, Any]] = []
+            if zoom_rows or auto_zoom_mode == "off":
                 context_file = temp / "context.json"
                 run_cli(args.cli, "context", project, "--no-pauses", "--out", str(context_file))
                 context = json.loads(context_file.read_text(encoding="utf-8"))
-                plan_zooms: list[dict[str, Any]] = []
                 removed_auto_zoom_ids = []
+                take_start = clip.get("sourceStartMs") if attach is not None else None
+                take_end = clip.get("sourceEndMs") if attach is not None else None
                 for existing in context.get("zooms", []):
-                    recorded_auto_overlap = ((existing.get("mode") == "auto" or existing.get("origin") in ("auto", "generated"))
-                        and recorded_auto_zoom_overlaps(existing, zoom_rows))
-                    if recorded_auto_overlap:
+                    is_auto = (
+                        existing.get("mode") == "auto"
+                        or existing.get("origin") in ("auto", "generated")
+                    )
+                    in_take = (
+                        take_start is None
+                        or take_end is None
+                        or (existing["sourceStartMs"] >= take_start - 1 and existing["sourceEndMs"] <= take_end + 1)
+                    )
+                    if auto_zoom_mode == "off" and is_auto and in_take:
+                        plan_zooms.append({"action": "remove", "id": existing["id"],
+                            "reason": message("autoZoomOffReason")})
+                        removed_auto_zoom_ids.append(existing["id"])
+                    elif auto_zoom_mode == "replace" and is_auto and recorded_auto_zoom_overlaps(existing, zoom_rows):
                         plan_zooms.append({"action": "remove", "id": existing["id"],
                             "reason": message("autoZoomRemovalReason")})
                         removed_auto_zoom_ids.append(existing["id"])
-                    else:
+                    elif zoom_rows:
                         overlap = any(max(0, min(existing["sourceEndMs"], desired["sourceEndMs"])
                             - max(existing["sourceStartMs"], desired["sourceStartMs"])) > 0 for desired in zoom_rows)
                         require(not overlap, "manualZoomOverlap")
                 plan_zooms.extend(zoom_rows)
-                plan = {"schemaVersion": 1, "projectFingerprint": context["projectFingerprint"],
-                    "contextFingerprint": context["contextFingerprint"], "summary": message("zoomPlanSummary"),
-                    "decisions": [], "zooms": plan_zooms}
-                plan_file = temp / "plan.json"
-                plan_file.write_text(json.dumps(plan, ensure_ascii=False), encoding="utf-8")
-                report["planValidation"] = run_cli(args.cli, "plan", "validate", str(plan_file))
-                result = run_cli(args.cli, "plan", "submit", str(plan_file))
-                report["planSubmission"] = result
-                report["replacedAutoZoomIds"] = removed_auto_zoom_ids
-                pending |= result.get("autoApplied") is False
+                if plan_zooms:
+                    plan = {"schemaVersion": 1, "projectFingerprint": context["projectFingerprint"],
+                        "contextFingerprint": context["contextFingerprint"], "summary": message("zoomPlanSummary"),
+                        "decisions": [], "zooms": plan_zooms}
+                    plan_file = temp / "plan.json"
+                    plan_file.write_text(json.dumps(plan, ensure_ascii=False), encoding="utf-8")
+                    report["planValidation"] = run_cli(args.cli, "plan", "validate", str(plan_file))
+                    result = run_cli(args.cli, "plan", "submit", str(plan_file))
+                    report["planSubmission"] = result
+                    report["replacedAutoZoomIds"] = removed_auto_zoom_ids
+                    pending |= result.get("autoApplied") is False
+                else:
+                    report["replacedAutoZoomIds"] = []
             subtitles_enabled = bool(cue_ranges) and book.get("settings", {}).get("subtitles", {}).get("enabled") is True
             if subtitles_enabled:
                 subtitles_file = temp / "subtitles.json"
@@ -818,7 +953,7 @@ return { pageTitle: await page.title(), pageUrl: await page.url(), pageLabel: pa
                 report["chapterSubmission"] = chapter_result
                 pending |= chapter_result.get("autoApplied") is False
             report["cues"] = cue_ranges
-            report["zooms"] = plan_zooms if zoom_rows else []
+            report["zooms"] = plan_zooms
             if args.export:
                 if pending:
                     report["export"] = {"skipped": True, "reason": message("exportPendingReason")}
@@ -860,6 +995,8 @@ return { pageTitle: await page.title(), pageUrl: await page.url(), pageLabel: pa
             finally:
                 if stage_host is not None:
                     stage_host.close()
+                if local_server is not None:
+                    local_server.close()
         finally:
             if previous_sigterm is not None:
                 signal.signal(signal.SIGTERM, previous_sigterm)

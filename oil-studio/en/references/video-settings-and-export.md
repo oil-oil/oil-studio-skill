@@ -1,6 +1,6 @@
 # Project settings and export
 
-Use these commands for a recording project's picture, sound, caption style, watermark, and export choices. Never edit the package directly.
+Use these commands for a recording project's picture, sound, caption style, watermark, and export choices. Never edit the package directly. Return to [SKILL.en.md](../SKILL.en.md).
 
 ## Read and change settings
 
@@ -8,7 +8,11 @@ Use these commands for a recording project's picture, sound, caption style, wate
 oilstudio settings schema
 oilstudio settings get <project> --out <new-temporary-file.json>
 oilstudio settings apply <project> <changes.json> --review
+oilstudio preset list
+oilstudio preset apply <project> <preset-id-or-name> [--review]
 ```
+
+To apply an existing built-in or saved style preset (such as a portrait preset), list available presets with `oilstudio preset list` and apply one with `oilstudio preset apply <project> <preset>` (uses the same proposal, auto-apply preference, and undo path; presets referencing custom image assets should be applied in the app's preset panel; if an older CLI lacks `preset`, submit individual fields via `settings apply`).
 
 `schema.fields` lists editable fields with `section`, `key`, `type`, `default`, `minimum`, `maximum`, and `values`. Discover supported parameters instead of guessing. `settings get` returns `schemaVersion`, `projectFingerprint`, and `settings`. Write a patch containing only requested changes:
 
@@ -58,4 +62,4 @@ Use `--subtitles burn|none` for visible captions and `--srt` / `--no-srt` for th
 
 Honor existing overwrite authorization; otherwise ask before replacing files with `--overwrite`. Before exporting, confirm chapter progress has no width overflow warnings (`chapters get` returns empty `warnings`). Export still requires the app's license; do not bypass it. The final result includes `path`, `format`, `width`, `height`, `fps`, `quality`, `codec`, `durationMs`, `warnings`, and an `srt` path when actually written. GIF's `codec` is null. Do not claim completion before the final result.
 
-When a clean original screen frame without canvas background, webcam/avatar overlay, captions, or zoom is needed (for example, for a thumbnail or illustration), run `oilstudio frame <project> --source-ms <ms> --zoom none --out <path.png>` on a project with a screen recording track.
+When a clean original screen frame without crop, canvas background, webcam/avatar overlay, captions, or zoom is needed (for example, for a thumbnail, illustration, or raw OCR targeting), run `oilstudio frame <project> --source-ms <ms> --zoom none --out <path.png>` on a project with a screen recording track. To inspect the cropped, styled output frame at `1.0×` zoom, add `--composed` (`oilstudio frame <project> --output-ms <ms> --zoom none --composed --out <path.png>`; fall back to standard `frame` on older CLIs).

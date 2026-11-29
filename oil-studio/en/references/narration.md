@@ -1,6 +1,6 @@
 # Caption narration
 
-When narration is requested, inspect `oilstudio narration status <project>` first. Configure credentials in the app's text-to-speech settings. Never pass API keys on the command line.
+Return to [SKILL.en.md](../SKILL.en.md). When narration is requested, inspect `oilstudio narration status <project>` first. Configure credentials in the app's text-to-speech settings. Never pass API keys on the command line.
 
 ```sh
 oilstudio narration generate "<project>"

@@ -1,17 +1,8 @@
 ---
 name: oil-studio
-description: >
-  Record and edit local Oil Studio recording projects: demonstrate a window or screen using your own app-control tools,
-  find projects, read transcripts and generate captions, refine voice-over recordings by removing retakes, slips, abandoned sentences,
-  and gaps, tighten pauses, remove idle time, adjust zooms and project settings, add titles, labels, or image overlays, redact sensitive screen regions,
-  proofread captions, add chapters, translate captions into English, synthesize AI voice-over narration, and export SRT files or videos. Editing proposals are reviewed in Oil Studio by default; caption corrections and chapters
-  apply immediately and can be undone. Use when the user mentions Oil Studio or recording projects, asks to record
-  an app demonstration, refine a voice-over, add a title or image, redact screen content, adjust recording zooms, generate or correct captions, or export a
-  recording. Also turns an existing MP4/MOV/M4V into a project so a clip can be cut from it and its cut points reviewed in context.
-  Not for quick edits of ordinary video files the user does not want in Oil Studio, or for directly changing files inside a project package.
-  用 Oil Studio 录制和处理本机的录屏工程：录一段窗口或屏幕的操作演示、精剪口播、收紧停顿、删除操作空档、调整画面缩放、添加标题/图片、遮盖敏感区域、校对或翻译字幕、划分章节、合成 AI 配音并导出成片；也可以把现成视频导入成工程，切出一段并核对切点。
+description: "Record and edit local macOS Oil Studio projects: demos, fine cuts, zooms, overlays, redactions, captions, chapters, narration, and MP4/MOV/M4V clip import. 用 Oil Studio 录制与剪辑本机录屏工程、导入视频切片段与导出成片；提到 Oil Studio 或录屏工程时使用，不用于普通视频快剪或直接修改工程包文件。"
 metadata:
-  version: 0.14.8
+  version: 0.15.0
   minAppVersion: 0.3.44
 ---
 
@@ -25,7 +16,7 @@ Task navigation: [Fine cut](#fine-cut) · [Overlays and redactions](#add-overlay
 
 ## Before starting
 
-1. Run `OILSTUDIO_SKILL_VERSION=0.14.8 oilstudio status`, using this file's frontmatter `metadata.version`.
+1. Run `OILSTUDIO_SKILL_VERSION=0.15.0 oilstudio status`, using this file's frontmatter `metadata.version`.
    - If the command is missing, run the installer from the Oil Studio website, `curl -fsSL https://studio.oiloil.org/agent/install.sh | sh`, and first tell the user that it installs the Oil Studio command line. The Mac App Store edition installs directly; run this step again afterward. If the installer says the website edition includes the command line, ask the user to choose Install in Settings › AI Agent in Oil Studio, then stop. If it says Oil Studio isn't installed or this version isn't supported yet, report that to the user and stop.
    - If `skill.compatible` is present and false, report `skill.action.message` and `skill.action.hint` and stop. If true, continue. If null, check the supplied version and stop.
    - If `skill.compatible` is absent, the app is older. Compare `app.version` with this file's `minAppVersion` numerically, component by component; ask the user to update Oil Studio and stop if it is too old. If the version is unavailable, explain that compatibility could not be checked; do not substitute `cli.version`.
@@ -81,6 +72,7 @@ Task navigation: [Fine cut](#fine-cut) · [Overlays and redactions](#add-overlay
 - `chapters apply` always applies directly, regardless of the automatic-edit preference or chapter review. `autoApplied: false` means the project is closed, not ready, or queued behind another review; follow `pendingReason` and never describe it as waiting for chapter approval.
 - Locate edits with utterance IDs such as `U0012` or source-time milliseconds. Never use output time for cuts or zooms. Layout proposals, export ranges, `--at-output-ms` when adding screen recordings to a voice-over, and screen clip `move` entries explicitly use output time. When a command has `--plan <plan-file>`, its output times are on the plan’s cut timeline.
 - During intermediate steps before submitting final changes or finishing export, run `oilstudio progress "<completed step>" --step <step>/<total> --project <project>`; do not call `oilstudio progress` again after the final submission or completion. `delivered: false` means the app is closed, and `PROJECT_NOT_FOUND` means the app has a different project open; continue in either case.
+- Pass `--no-pauses` when reading `context` purely for metadata, fingerprints, or zoom lists, or run `oilstudio audit <project>` for a fast read-only check (if an older CLI lacks `audit`, fall back to `context --no-pauses` + `settings get`).
 - Use a new temporary filename for each `--out`; existing files are not overwritten.
 - Validate before submitting. Fix rejected entries and validate again. `plan validate` checks submitted entries, not candidates omitted from the plan.
 - Submit titles, labels, image/B-roll overlays, and redactions as the plan's top-level `overlays` and `redactions` arrays. `plan validate` validates without changing the project or importing images. Check the actual applied and skipped entries in the submission receipt.
@@ -88,19 +80,19 @@ Task navigation: [Fine cut](#fine-cut) · [Overlays and redactions](#add-overlay
 
 ## Record a demonstration
 
-Start and stop recording with the CLI; operate the target with your own computer or browser tools. Read [Recording](references/recording.md). Skip project selection in “Before starting” because recording creates one.
+Start and stop recording with the CLI; operate the target with your own computer or browser tools. Read [Recording](references/recording.md). Skip project selection in “Before starting” because recording creates one. Always record the real target application or web page rather than fabricating synthetic mock pages unless the user explicitly asks for conceptual graphics.
 
-For multi-step web demonstrations that need beat-aligned zooms or analysis cards, use [Web playbooks](references/recording.md#web-playbooks) and `scripts/record_playbook.py`. This workflow controls web pages through the browser automation API only; do not use Computer Use. Captions are off by default; add them only when the user explicitly requests captions.
+For multi-step web demonstrations that need beat-aligned zooms or analysis cards, use [Web playbooks](references/recording.md#web-playbooks) and `scripts/record_playbook.py`; for multi-segment capture sets, use `scripts/batch_record.py` to overlap serial recording with background post-processing, and `scripts/audit_project.py` for parallel metadata audits and transition contact-strip checks. This workflow controls web pages through the browser automation API only; do not use Computer Use. Captions are off by default; add them only when the user explicitly requests captions.
 **Never record a browser window while an agent controls it**: such browsers draw a control bar, a border, and action captions on the page, and they end up in the video. Use the playbook's isolated stage (the default) for web demonstrations; when you need a signed-in session or several tabs, use the cdp host to connect to a browser the user started. See [Recording](references/recording.md#browser-hosts).
 
-1. If `status` reports `app.running: false`, run `open -a "Oil Studio"`, wait briefly, and check again.
+1. If `status` reports `app.running: false`, run `open -a "Oil Studio"`, wait briefly, and check again. When `permissions` is present, check `screenRecording` and `accessibility` before recording; if Accessibility isn't granted, avoid `--perform` and external window resizing or ask the user to grant it first.
 2. Prepare the target window's opening state, including login and sizing, before recording.
 3. Run `oilstudio record sources`, identify the window by `app` and `title`, and keep its `id`.
    - Only the user may grant macOS screen-recording access to Oil Studio; never change system settings yourself. Older versions of Oil Studio also ask the user to allow agent recording the first time: the command waits for their answer, so never click that dialog yourself.
    - On `PERMISSION_REQUIRED`, report `message` and `hint`, then stop; they name the missing access, note if a sandbox blocked local access, or say the app needs to be reopened. Resume from this step after the user resolves it.
    - Ask if multiple windows fit. Record only the requested window; choose a display only when explicitly requested.
 4. Optionally run `oilstudio record prepare --source <id> --size 1280x800 --center --activate`; use either `--position X,Y` or `--center`. The same options work on `record start`. Adjusting an external window requires Accessibility access.
-5. Run `oilstudio record start --source <id>`. Microphone, camera, and system audio remain off unless explicitly requested with `--microphone`, `--camera`, or `--system-audio`.
+5. Run `oilstudio record start --source <id>`. Microphone, camera, and system audio remain off unless explicitly requested with `--microphone`, `--camera`, or `--system-audio`, while **automatic zoom and click ripples stay on by default** to keep demonstrations clear and readable. Newer builds also support capture-time `--default-zoom-level <level>`, `--crop <x,y,w,h>`, `--preset <preset>`, `--directory <folder>`, and opt-out `--no-auto-zoom` / `--no-click-ripple` when explicitly requested (if an older CLI rejects these flags, apply settings or zoom edits after stopping).
    - On `RECORDER_BUSY`, explain that the user is recording and stop.
 6. Operate the target. Waits can be removed later.
    - Before every click, run `oilstudio record click --at <x>,<y>` or `--at-fraction <u>,<v>`, then click immediately after the command returns. Add `--perform` to have Oil Studio perform the native click without a second click. Oil Studio generates the cursor from these reports; the real mouse is not recorded. Without a report, there is no cursor or click-following zoom for that action.
@@ -243,12 +235,12 @@ If the user explicitly requires approval even for initial caption creation, expl
 
 ## Adjust project settings
 
-Aspect ratio, portrait viewport framing, background, cursor, camera, watermark, caption style, and saved export options all change here. Read [Project settings and export](references/video-settings-and-export.md). Discover fields with `settings schema`, read current values and the fingerprint with `settings get <project>`, and submit only requested fields. `settings apply` follows the global automatic edit preference; `--review` requires review. Confirm application and read back settings before exporting.
+Aspect ratio, portrait viewport framing, background, cursor, camera, watermark, caption style, and saved export options all change here. Read [Project settings and export](references/video-settings-and-export.md). Discover fields with `settings schema`, read current values and the fingerprint with `settings get <project>`, and submit only requested fields; to apply an existing style preset, use `oilstudio preset list` and `oilstudio preset apply <project> <preset>` (if an older CLI lacks `preset`, submit individual fields via `settings apply`). Both `settings apply` and `preset apply` follow the global automatic edit preference; `--review` requires review. Confirm application and read back settings before exporting.
 
 ## Proofread captions
 
 1. Run `oilstudio subtitles get <project> --out <temporary-file>` (when fine-cutting in the same pass, pass `--plan <plan.json>` so `outputStartMs`, `displayText`, and `diagnostics` are projected onto the post-cut timeline). If no captions exist, follow “Generate captions,” then read them again to a new temporary filename.
-2. Read [Caption proofreading](references/subtitle-proofreading.md). Inspect `diagnostics` (`inconsistentTerms`, `residualFillers`, `repeatedWords`, `glossaryMatches`, `lowConfidenceWords`, `layoutWarnings`, `overlappingCues`) alongside `glossary.replacements` and `glossary.hotwords`. Correct recognition errors, unify inconsistent term casing, clean residual written fillers/stutters on retained cues, remove overlapping system-audio bleed cues when needed, and fix layout warnings.
+2. Read [Caption proofreading](references/subtitle-proofreading.md). Inspect `diagnostics` (`inconsistentTerms`, `residualFillers`, `repeatedWords`, `glossaryMatches`, `lowConfidenceWords`, `layoutWarnings`, `overlappingCues`) alongside `glossary.replacements` and `glossary.hotwords`. Correct recognition errors, unify inconsistent term casing, clean residual written fillers/stutters on retained cues, remove overlapping system-audio bleed cues when needed, and fix layout warnings. For ambiguous or unusual spoken terms, verify with `oilstudio audio` before rewriting instead of guessing from text.
 3. Write edits following Proposal formats. Copy `expectedText` exactly from returned `text`, never `displayText`.
 4. Run `oilstudio subtitles apply <project> <edits>`. Edits apply directly by default (do not pass `--review` unless the user explicitly asks to review caption wording item by item; the generic toolbar brief about confirming proposals in the app applies to `plan submit`, not caption typo fixes). When a cut review is open in the app, `subtitles apply` without `--review` queues with `pendingReason: review_in_progress` and auto-applies once the user confirms the cut plan.
 5. Inspect the receipt. For `autoApplied: true`, check `applied` and `skipped`; for false, wait for `proposal status`. `pendingReason: review_in_progress` means queued behind another review. On dismissal, inspect `reason`; rebuild from current captions only for a project change or validation failure, never automatically for `USER_DISMISSED`. After application, get captions again under a new filename, verify accepted edits, cleared `diagnostics`, and unchanged timings.
@@ -282,6 +274,7 @@ Read the export section of [Project settings and export](references/video-settin
 - Ask before overwriting an existing file.
 - Export may take several minutes. Report its path and duration when done.
 - After submitting edits, confirm `autoApplied: true` or proposal state `applied` before exporting; otherwise the export contains the old edit.
+- After multi-segment assembly or major polish, run `oilstudio audit <project>` (or `scripts/audit_project.py`, which falls back automatically on older CLIs) to check screen gaps, zoom pacing, and key transitions. Export directly once checks pass when the user explicitly asked for an exported video; when the user asked only to assemble/edit or to review pacing first, hand off the ready project before running a slow full-length export.
 
 ## Finish
 

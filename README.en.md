@@ -1,12 +1,12 @@
 <p align="center">
-  <a href="https://studio.oiloil.org/en/?utm_source=github&utm_medium=readme&utm_campaign=oil-studio-skill"><img src="./assets/readme/hero.en.png" width="100%" alt="oil-studio: ask your agent once, and it uses Oil Studio to cut retakes, pauses, and slips from a screen recording, then leaves the changes for you to apply in the app"></a>
+  <img src="./assets/readme/hero.en.png" width="100%" alt="oil-studio: ask your agent once, and it uses Oil Studio to cut retakes, pauses, and slips from a screen recording, then leaves the changes for you to apply in the app">
 </p>
 
 <p align="center"><a href="README.md#简体中文">简体中文</a> · <b>English</b></p>
 
 # Oil Studio Agent Skill
 
-Let Claude Code, Codex, and other agents record and edit screen recordings with [Oil Studio](https://studio.oiloil.org/en/?utm_source=github&utm_medium=readme&utm_campaign=oil-studio-skill): cut retakes, slips, and pauses, proofread captions, add chapters, synthesize AI narration, and export the finished video. The agent listens, looks, and decides; Oil Studio does the editing. Editing proposals await review, while caption corrections and chapters apply immediately and can be undone.
+Let Claude Code, Codex, and other agents record and edit screen recordings with [Oil Studio](https://studio.oiloil.org/en/): cut retakes, slips, and pauses, proofread captions, add chapters, synthesize AI narration, and export the finished video. The agent listens, looks, and decides; Oil Studio does the editing. Editing proposals await review, while caption corrections and chapters apply immediately and can be undone.
 
 ## Try it
 
@@ -27,7 +27,7 @@ Proofread this project’s captions, translate them into English, and export an 
 ## What it can do
 
 - **Voice-over editing:** remove retakes, slips, abandoned sentences, and extra pauses.
-- **Captions:** generate captions, fix misheard words, names, capitalization, and line breaks, translate them into English, and add chapter progress to longer videos.
+- **Captions & narration:** generate captions, fix misheard words, names, capitalization, and line breaks, translate them into English, synthesize AI voice-over narration, and add chapter progress to longer videos.
 - **Demo recording:** the agent operates an app or webpage while Oil Studio records only the window you choose.
 - **Idle time:** remove the waits between actions.
 - **Zooms and chapters:** zoom in on what’s being explained, and divide the video into chapters.
@@ -41,11 +41,11 @@ Proofread this project’s captions, translate them into English, and export an 
 
 ## Get started
 
-**Requirements:** a Mac with Apple silicon running macOS 15 or later, and Oil Studio ([website](https://studio.oiloil.org/en/?utm_source=github&utm_medium=readme&utm_campaign=oil-studio-skill) · [download](https://download.oiloil.org/studio/OilStudio.dmg) · `brew install --cask oil-oil/tap/oil-studio`) at or above `metadata.minAppVersion` in [SKILL.en.md](oil-studio/en/SKILL.en.md).
+**Requirements:** a Mac with Apple silicon running macOS 15 or later, and Oil Studio ([website](https://studio.oiloil.org/en/) · [download](https://download.oiloil.org/studio/OilStudio.dmg) · `brew install --cask oil-oil/tap/oil-studio`) at or above `metadata.minAppVersion` in [SKILL.en.md](oil-studio/en/SKILL.en.md).
 
 **Recommended: install from the app.** In Oil Studio, open Settings › AI Agent and click Install. The app installs the Skill and the `oilstudio` command-line tool, and keeps both up to date with the app.
 
-**Mac App Store edition:** run `curl -fsSL https://studio.oiloil.org/agent/install.sh | sh`. It installs the command-line tool and Skill that match your Oil Studio version. Run it again after Oil Studio updates. See [studio.oiloil.org/en/agent](https://studio.oiloil.org/en/agent/?utm_source=github&utm_medium=readme&utm_campaign=oil-studio-skill).
+**Mac App Store edition:** run `curl -fsSL https://studio.oiloil.org/agent/install.sh | sh`. It installs the command-line tool and Skill that match your Oil Studio version. Run it again after Oil Studio updates. See [studio.oiloil.org/en/agent](https://studio.oiloil.org/en/agent/).
 
 **Or install with the Skills CLI (`skills.sh`):**
 
@@ -70,14 +70,14 @@ Run `git pull --ff-only` in the cloned folder to update. The `oilstudio` command
 **Check it:** run `oilstudio status`. If you see `app.version`, the command-line tool is ready.
 
 <details>
-<summary>Optional dependencies: web playbooks and filler-word checks</summary>
+<summary>Optional dependencies: web playbooks, batch auditing, and filler-word checks</summary>
 
-- Python 3: the filler-word coverage check and web playbooks.
-- node: both web playbook modes.
-- The ego-browser command-line tool: the default browser mode for web playbooks.
-- Xcode Command Line Tools (swiftc): the `stage-window` mode for web playbooks.
+- Python 3: filler-word coverage check, web playbooks (`record_playbook.py`), multi-shot pipelines (`batch_record.py`), and layered auditing (`audit_project.py`).
+- Node.js (22+ for `cdp` host): web playbook browser bridge.
+- Xcode Command Line Tools (`swiftc`): default `stage-window` host for public web playbooks.
+- Pillow or `ffmpeg` (optional): tiles transition contact strips in `audit_project.py` (falls back to individual PNG frames when absent).
 
-Editing, captions, and export work without them. See [Web playbooks](oil-studio/en/references/recording.md#web-playbooks).
+Editing, captions, presets, auditing, and export via `oilstudio` work without them. See [Web playbooks](oil-studio/en/references/recording.md#web-playbooks).
 
 </details>
 

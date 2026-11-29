@@ -1,14 +1,8 @@
 ---
 name: oil-studio
-description: >
-  Use Oil Studio to record and edit local recording projects on macOS: make demos, refine voice-overs, add titles or image overlays, redact screen regions,
-  handle captions and chapters, synthesize narration, configure projects, and export video. Can also turn an existing MP4/MOV/M4V into a project to cut a clip
-  from it and review the cut points in context. Use when a user mentions Oil Studio, asks to work on a recording project, or wants a video brought into Oil Studio.
-  Not for quick edits of ordinary video files the user does not want in Oil Studio, or for directly changing project files.
-  用 Oil Studio 处理本机录屏工程：录制演示、精剪口播、添加标题或图片、遮盖画面、处理字幕与章节、合成配音和导出；也可以把现成的 MP4/MOV/M4V 导入成工程，
-  从中切出一段并在完整视频里核对切点。用户提到 Oil Studio、录屏工程，或要把视频放进 Oil Studio 剪辑时使用。不用于不想进 Oil Studio 的普通视频快剪，或直接编辑工程文件。
+description: "Record and edit local macOS Oil Studio projects: demos, fine cuts, zooms, overlays, redactions, captions, chapters, narration, and MP4/MOV/M4V clip import. 用 Oil Studio 录制与剪辑本机录屏工程、导入视频切片段与导出成片；提到 Oil Studio 或录屏工程时使用，不用于普通视频快剪或直接修改工程包文件。"
 metadata:
-  version: 0.14.8
+  version: 0.15.0
   minAppVersion: 0.3.44
 ---
 
@@ -22,7 +16,7 @@ For an English conversation, read [the English workflow](en/SKILL.en.md) and fol
 
 ## 开始前
 
-1. 用本文件 frontmatter 的 `metadata.version` 运行 `OILSTUDIO_SKILL_VERSION=0.14.8 oilstudio status`。
+1. 用本文件 frontmatter 的 `metadata.version` 运行 `OILSTUDIO_SKILL_VERSION=0.15.0 oilstudio status`。
    - 命令不存在：运行 Oil Studio 官网的安装脚本 `curl -fsSL https://studio.oiloil.org/agent/install.sh | sh`，运行前告诉用户这是在安装 Oil Studio 命令行。Mac App Store 版会直接装好，装好后重新运行这一步；脚本提示官网版自带命令行时，请用户在 Oil Studio「设置 › AI Agent」里点「安装」，然后停止；提示没有找到 Oil Studio 或版本还不支持时，把提示转告用户并停止。
    - 有 `skill.compatible` 时，若为 false，向用户转达 `skill.action.message` 和 `skill.action.hint` 并停止；为 true 时继续。若为 null，说明版本未被正确提供，重新核对后停止。
    - 没有 `skill.compatible` 表示 App 版本较旧：按语义版本各段数字比较 `app.version` 与本文件的 `minAppVersion`，版本过低请用户升级 Oil Studio 并停止；版本无法取得时说明无法核对，不用 `cli.version` 代替。
@@ -78,6 +72,7 @@ For an English conversation, read [the English workflow](en/SKILL.en.md) and fol
 - `chapters apply` 始终直接应用，不受自动应用偏好影响，也不需要章节确认。`autoApplied: false` 只表示工程未打开、尚未就绪或排在另一个审阅后；按 `pendingReason` 续接，不把它说成等待章节确认。
 - 时间只用发言编号（如 `U0012`）或源时间毫秒（`sourceStartMs` 这类字段），剪切与缩放不用成片时间；布局、导出范围、补画面的 `--at-output-ms` 与录屏片段的 `move` 明确使用成片时间。命令带 `--plan <方案文件>` 时，其中的成片时间指方案剪后的时间。
 - 在提交最终修改或完成导出之前的中间步骤，每完成一步运行一次 `oilstudio progress "<这一步做了什么>" --step <第几步>/<总步数> --project <工程>`，让用户在 App 里看到进度；最终修改已提交或整项任务完成后不要再调用 `oilstudio progress`。返回 `delivered: false` 表示 App 没开，返回 `PROJECT_NOT_FOUND` 表示 App 里打开的不是这个工程，两种情况都继续工作即可。
+- 仅读取元数据、指纹或缩放列表而不分析停顿时，给 `context` 加 `--no-pauses`，或用 `oilstudio audit <工程>` 做只读快速体检（若旧版 CLI 不支持 `audit`，改用 `context --no-pauses` + `settings get`）。
 - `--out` 写临时文件时每次用新文件名（例如加上步骤编号）；命令不会覆盖已有文件。
 - 提交前必须先校验；校验不通过就修正后再校验，不要跳过。`plan validate` 只检查提交条目是否可执行，不会发现没有写进方案的漏删。
 - 标题、标签、图片/B-roll 与打码作为 `plan submit` 的 `overlays`、`redactions` 提案提交；`plan validate` 只校验，不写工程或导入素材。图片只有在应用被接受时才导入工程，并按提交回执核对实际应用与跳过项。
@@ -85,19 +80,19 @@ For an English conversation, read [the English workflow](en/SKILL.en.md) and fol
 
 ## 录制演示
 
-你用命令行开始和停止录制，用你自己的工具（Computer Use、浏览器工具）操作被录的应用。先读 [录制](references/recording.md)，里面有操作时的规矩和出错时的处理。录制会生成新工程，所以"开始前"的第 2 步（确定工程路径）在这里跳过。
+你用命令行开始和停止录制，用你自己的工具（Computer Use、浏览器工具）操作被录的应用。先读 [录制](references/recording.md)，里面有操作时的规矩和出错时的处理。录制会生成新工程，所以"开始前"的第 2 步（确定工程路径）在这里跳过。除非用户明确要求概念演示页，否则一律录制真实目标应用或页面，不自行构造假页面替代实录。
 
-网页动作多、需要按拍编排缩放或画面解剖卡片时，使用[网页 Playbook](references/recording.md#网页-playbook) 和 `scripts/record_playbook.py`。该流程只通过网页自动化接口操作网页，不使用 Computer Use；**演示录制默认不加字幕（除非用户明确要求加字幕）**。
+网页动作多、需要按拍编排缩放或画面解剖卡片时，使用[网页 Playbook](references/recording.md#网页-playbook) 和 `scripts/record_playbook.py`；多段连续演示可使用 `scripts/batch_record.py` 实现串行录制与后台并行后处理重叠，录完可用 `scripts/audit_project.py` 做并行体检与状态切换连拍核验。该流程只通过网页自动化接口操作网页，不使用 Computer Use；**演示录制默认不加字幕（除非用户明确要求加字幕）**。
 **不要录正在被 Agent 接管的浏览器窗口**：这类浏览器会在页面上画控制条、边框和动作气泡，会原样录进成片。网页演示用 Playbook 的独立舞台（默认），需要登录态或多个标签页时用 cdp 宿主连接用户自己启动的浏览器，见[录制](references/recording.md#浏览器宿主)。
 
-1. `oilstudio status` 的 `app.running` 为 false：运行 `open -a "Oil Studio"`，等几秒后再查一次。
+1. `oilstudio status` 的 `app.running` 为 false：运行 `open -a "Oil Studio"`，等几秒后再查一次；若返回 `permissions` 字段，先核对 `screenRecording` 与 `accessibility`，无辅助功能权限时不调用 `--perform` 或窗口尺寸调整，提前选择替代方式或请用户授权。
 2. 把要录的窗口准备到开场状态（打开页面、登录、调好窗口大小）。准备过程不录。
 3. 运行 `oilstudio record sources`，按 `app` 和 `title` 找到要录的那个窗口，记下 `id`。
    - 录制需要 macOS 的屏幕录制权限（给 Oil Studio），只能由用户授权，不要去改系统设置。旧版 Oil Studio 第一次录制时还会弹出确认框，命令会等用户点"允许"，不要自己去点。
    - 返回 `PERMISSION_REQUIRED`：把 `message` 和 `hint` 原样告诉用户（它写明了缺哪一项授权、是否被沙箱拦住本机连接，或者 App 需要重新打开），这一轮到此停止。用户处理完后再从这一步重新开始。
    - 有多个窗口都像目标：列出来请用户选。只录用户要的那个窗口；用户没说录整块屏幕就不要选屏幕。
 4. 可先运行 `oilstudio record prepare --source <id> --size 1280x800 --center --activate` 调整窗口；`--position X,Y` 与 `--center` 二选一。也可将这些参数直接加到 `record start`。调整外部窗口需要辅助功能权限。
-5. 运行 `oilstudio record start --source <id>`。默认不录麦克风、摄像头和系统声音；用户明确要求时才加 `--microphone`、`--camera`、`--system-audio`。
+5. 运行 `oilstudio record start --source <id>`。默认不录麦克风、摄像头和系统声音（用户明确要求时才加 `--microphone`、`--camera`、`--system-audio`），并**默认保留自动缩放与点击波纹**以发挥录屏演示优势。新版本还支持在开录时指定 `--default-zoom-level <倍率>`、`--crop <x,y,w,h>`、`--preset <预设>`、`--directory <目录>`，以及仅在用户明确要求关闭时使用的 `--no-auto-zoom` / `--no-click-ripple`（若旧版 CLI 不支持这些参数，录完后改用 `settings apply` 或 `plan submit` 调整）。
    - `RECORDER_BUSY`：用户正在自己录制，告诉用户后停止。
 6. 按计划操作被录的窗口。不用赶时间，操作之间的等待稍后会剪掉。
    - **每次点击前先申报**：`oilstudio record click --at <x>,<y>`（或 `--at-fraction <u>,<v>`），命令返回后立刻去点；加 `--perform` 可由 Oil Studio 原生执行点击，不再额外点击。成片里的光标是 Oil Studio 按你的申报生成的，你的真实鼠标不会被录进去；不申报，那一步就没有光标，也没有跟随点击的缩放。
@@ -243,14 +238,14 @@ oilstudio subtitles apply "<工程>" "$WORK/05-subtitle-edits.json" --plan "$WOR
 
 ## 调整工程配置
 
-画幅、竖屏视口、背景、光标、摄像头、水印、字幕样式和导出选项都在这里改。先读 [工程配置与导出](references/video-settings-and-export.md)，使用 `settings schema` 获取字段与范围，`settings get <工程>` 获取当前值与指纹，只提交用户要求的字段。`settings apply` 按全局的直接生效偏好处理，`--review` 强制确认；等待实际应用、回读后再导出。
+画幅、竖屏视口、背景、光标、摄像头、水印、字幕样式和导出选项都在这里改。先读 [工程配置与导出](references/video-settings-and-export.md)，使用 `settings schema` 获取字段与范围，`settings get <工程>` 获取当前值与指纹，只提交用户要求的字段；套用已有样式预设时可运行 `oilstudio preset list` 与 `oilstudio preset apply <工程> <预设>`（旧版 CLI 不支持 `preset` 时，改用 `settings apply` 逐项提交）。`settings apply` 与 `preset apply` 按全局的直接生效偏好处理，`--review` 强制确认；等待实际应用、回读后再导出。
 
 ## 校对字幕
 
 1. 运行 `oilstudio subtitles get <工程> --out <临时文件>`（若同轮刚提交了精剪方案 `<方案文件>`，加上 `--plan <方案文件>` 按剪后时间线投影 `outputStartMs`、`displayText` 和 `diagnostics`）。
    - 报"没有字幕"：按「生成字幕」执行，成功后用新临时文件名重新读取。
    - 同时读取返回的 `glossary.replacements`、`glossary.hotwords` 以及 `diagnostics`（`inconsistentTerms`、`residualFillers`、`repeatedWords`、`glossaryMatches`、`lowConfidenceWords`、`layoutWarnings`、`overlappingCues`），逐项核对错词、全片大小写一致性、残留书面语气词/口吃重复、超宽/孤字断行与双轨重叠串音；词表不是无条件替换指令，也不读取其他工具的私有配置。
-2. 读 [字幕校对](references/subtitle-proofreading.md)，逐句检查：修正有证据的同音错字和专有名词、统一同一术语的大小写、清理因连读或画面操作保留在成片里的书面语气词（如句首或孤立的“呃、嗯、额、啊”）与口吃重复词（如“然后然后”“比较比较”），并处理 `layoutWarnings` 提示的超宽或孤字行。
+2. 读 [字幕校对](references/subtitle-proofreading.md)，逐句检查：修正有证据的同音错字和专有名词、统一同一术语的大小写、清理因连读或画面操作保留在成片里的书面语气词（如句首或孤立的“呃、嗯、额、啊”）与口吃重复词（如“然后然后”“比较比较”），并处理 `layoutWarnings` 提示的超宽或孤字行。遇到疑似同音误识或口语特殊词时，用 `oilstudio audio` 切原音核听后再改，不凭猜测改写原话。
 3. 按 [提案格式](references/proposal-formats.md) 写字幕修改文件，每条的 `expectedText` 从 `subtitles get` 结果的 `text` 原样复制（不是 `displayText`）。
 4. 运行 `oilstudio subtitles apply <工程> <修改文件>`，提交时自动核对旧文字。中文字幕校对默认直接调用（不加 `--review`）：即使剪辑提示词里有通用的“修改以方案提交，由我在 App 里确认”，那也是指 `plan submit` 的剪辑方案；除非用户明确要求逐条审核字幕文字修改，否则不要给 `subtitles apply` 加 `--review`。当 App 正在等待用户确认剪辑方案时，不带 `--review` 的 `subtitles apply` 会自动排队（`pendingReason: review_in_progress`），用户点一次确认就会同时生效。
 5. 只以回执判断是否生效：`autoApplied: true` 核对 `applied` 与 `skipped`；为 false 时查询 `proposal status --wait`，`pendingReason: review_in_progress` 表示在其他提案后排队。`dismissed` 时检查 `reason`：工程变化或校验失败才基于当前字幕重新准备；`USER_DISMISSED` 不自动重提。
@@ -285,6 +280,7 @@ oilstudio subtitles apply "<工程>" "$WORK/05-subtitle-edits.json" --plan "$WOR
 - 目标已存在时先问用户，不自己覆盖。
 - 导出可能要几分钟；完成后报告文件路径和时长。
 - 刚提交过修改时，确认修改已经生效（`autoApplied: true`，或 `proposal status` 为 `applied`）再导出，否则导出的是修改前的内容。
+- 长视频或多段补录完成后，先用 `oilstudio audit <工程>`（或 `scripts/audit_project.py`，旧版 CLI 自动回退）检查画面空档、缩放节奏与关键状态切换；若用户已明确要求导出成片则检查通过后直接导出，若用户只要求剪辑组装或表示想先看节奏，则先交付工程预览，确认后再执行耗时的最终导出。
 
 ## 完成时
 

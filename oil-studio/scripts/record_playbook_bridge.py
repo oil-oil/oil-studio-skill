@@ -108,6 +108,9 @@ class BrowserBridge:
     def call(self, body: str, timeout: float = 60) -> Any:
         return self._request({"op": "call", "body": body}, timeout)
 
+    def eval_page(self, fn: str, timeout: float = 60) -> Any:
+        return self._request({"op": "evalPage", "fn": fn}, timeout)
+
     def open_tab(self, tab: str, url: str, timeout: float = 120) -> Any:
         return self._request({"op": "openTab", "tab": tab, "url": url}, timeout)
 

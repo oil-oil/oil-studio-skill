@@ -1,6 +1,6 @@
 # 字幕配音
 
-用户要求配音时，先用 `oilstudio narration status <工程>` 查看每句状态。凭据在 App 的语音合成设置中配置，命令行不接收明文密钥。
+返回 [SKILL.md](../SKILL.md)。用户要求配音时，先用 `oilstudio narration status <工程>` 查看每句状态。凭据在 App 的语音合成设置中配置，命令行不接收明文密钥。
 
 ```sh
 oilstudio narration generate "<工程>"

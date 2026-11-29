@@ -1,12 +1,14 @@
 # Recording
 
-Return to [SKILL.md](../SKILL.en.md).
+Return to [SKILL.en.md](../SKILL.en.md).
+
+Contents: [Prepare](#prepare) · [Report positions](#report-positions) · [During recording](#during-recording) · [Failures](#failures) · [Afterward](#afterward) · [Web playbooks](#web-playbooks) · [Multi-shot batch pipeline and layered auditing](#multi-shot-batch-pipeline-and-layered-auditing)
 
 For a multi-beat web demonstration with analysis cards or aligned zooms, use [Web playbooks](#web-playbooks). The script controls pages through the browser automation Node API only; never use Computer Use in this workflow. Do not add captions unless the user explicitly asks for them.
 
 `oilstudio record` prepares a window and controls recording. For desktop applications, choose the most reliable control path available:
 - If you have your own capable Computer Use tool, operate the target window directly (physical clicks inside the recorded window are captured automatically, or report exact centers before clicking with `oilstudio record click --at <x>,<y>`).
-- If you do not have a built-in desktop tool or want deterministic headless control without screenshots, use `agent-desktop` (`agent-desktop snapshot --app <App> -i --compact --include-bounds` to get `@ref` IDs and `bounds`, report the element center with `oilstudio record click --at-fraction <u>,<v>`, then run `agent-desktop click <ref>` or `agent-desktop type --headed --interval-ms 55 <ref> <text>` so characters are typed one by one with the native input caret visible, without moving the physical mouse).
+- If you do not have a built-in desktop tool or want deterministic headless control without screenshots, use an accessibility desktop automation tool (such as `agent-desktop`) to read control bounds, report the element center with `oilstudio record click --at-fraction <u>,<v>`, then click or type character-by-character so the input caret stays visible without moving the physical mouse.
 - Add `--perform` to `record click` / `record move` only when you want Oil Studio to dispatch a physical click/move itself. Without any desktop control tool, explain that you can control recording while the user operates the target.
 
 Titles, images, and redactions are proposed after recording, not drawn into the live recording. To add a title, label, image/B-roll, or cover sensitive screen content, follow “Add overlays and redactions” in SKILL.md and submit a plan. See [Proposal formats](proposal-formats.md) for the fields, asset import behavior, and visual checks.
@@ -17,6 +19,9 @@ Titles, images, and redactions are proposed after recording, not drawn into the 
 - Prepare the window with `oilstudio record prepare --source <id> --size 1280x800 --center --activate`, or pass these options to `record start`. Use either `--position X,Y` or `--center`. External window adjustments require Accessibility access. Oil Studio can capture an occluded window, but your control tools may need it in front.
 - Move unrelated content and notifications out of the target.
 - Record only the requested window. Never select a display without an explicit request or capture unrelated chat/email windows.
+- Clean interface clutter unrelated to the subject before recording: hide unrelated sidebars/toolbars, dismiss stray editor warnings or browser update/translation prompts, and strip tracking query parameters from visible URLs. Keep the subject in focus—feature product views for product demos and target code or output for developer tutorials. Serve local static files through a loopback HTTP server (or `browser.localServer`) so local filesystem paths never appear in the address bar.
+- Pre-warm tabs and dry-run interactive selectors before recording: bring pre-opened tabs to the foreground so lazy-loaded images paint, and test scripts/selectors that change UI state before starting the take.
+- For standalone takes (outside tightly timed voice-over attachment segments), leave roughly `0.5–1.0s` of steady hold at the start and end so cuts do not collide with mid-animation frames.
 
 ## Report positions
 
@@ -112,9 +117,15 @@ Select the source with `sourceId`, `app`, or `title`; when several are present, 
 
 See [Browser hosts](#browser-hosts) for `browser.host` and `browser.cdpURL`. `browser.page` applies only to the `browser` host (a page label in the task space, or `user`). The isolated stage opens a new window each time, so it can’t use `source.sourceId`; use `source.title` or `app` instead. `sourceId` suits a browser window that’s already open under the cdp host. `browser.scratchDir` chooses the parent directory for temporary files. Each run creates its own directory under the system temporary directory or that parent; never reuse a fixed working directory. The long-lived process and the isolated stage’s local control interface use a random session token for each run and listen only on this Mac.
 
-`browser.tabs` lists other tabs to open before recording: `[{"id": "admin", "url": "https://…"}]`, where `id` can’t be `main` (the page of the first `open`). Only the cdp and `browser` hosts support tabs. During the take, `{"action": "switchTab", "tab": "admin"}` switches to a tab and `"tab": "main"` switches back. Switching is instant and doesn’t reload the page; the HUD moves to the tab on screen.
+`browser.tabs` lists other tabs to open before recording: `[{"id": "admin", "url": "https://…", "setupScript": "optional JS"}]`, where `id` can’t be `main` (the page of the first `open`). Only the cdp and `browser` hosts support tabs. `browser.warmupTabs` defaults to `true` when tabs are configured (and `false` when no extra tabs are configured; set `true` explicitly to warm up `main` as well): before recording starts, each tab is activated in turn, runs its `setupScript`, and waits for visible images to finish decoding before returning to `main` (set `false` to skip). During the take, `{"action": "switchTab", "tab": "admin"}` switches to a tab and `"tab": "main"` switches back. Switching is instant and doesn’t reload the page; the HUD moves to the tab on screen.
 
-Command help, validation messages, and runtime errors use `OILSTUDIO_LANGUAGE` (`zh-Hans` or `en`) when set, then the system locale otherwise, with English as the fallback for unrecognized locales. JSON field names do not change with language.
+`browser.chromeCrop` controls browser top-bar cropping and takes precedence over boolean `cropBrowserChrome`: `"all"` (default, crops all top chrome), `"tab-bar-only"` (uses pre-recording OCR to locate the address bar and crop only the tab strip above it), `"none"`, or an explicit `{"topFraction": 0.05}` / `{"topPx": 44}`.
+
+`browser.setupScript` runs pre-recording setup on the main page; both `setupScript` and `eval` actions execute inside an isolated async function scope (supporting `await` and arrow functions while preventing `const`/`let` redeclaration collisions). `browser.localServer` (`{"root": "<dir>", "mount": "/demo"}`) starts an ephemeral loopback HTTP server and rewrites `{{localServer}}` in URLs to `http://127.0.0.1:<port>/demo` so disk paths never leak in the address bar.
+
+Top-level `autoZoom` controls automatic click zooms: `"replace"` (default, keeps automatic click zooms and click ripples while replacing only recorded auto-zooms that overlap explicit beat zooms), `"keep"` (preserves all recorded auto-zooms; beat zooms must not overlap them), or `"off"` (opt-out only when explicitly requested, suppressing and clearing recorded click zooms for the take).
+
+`record_playbook.py` localizes its help, validation messages, and runtime errors using `OILSTUDIO_LANGUAGE` (`zh-Hans` or `en`), then the system locale, falling back to English; `batch_record.py` and `audit_project.py` emit English CLI messages alongside structured JSON. JSON field names do not change with language.
 
 `hud` accepts `badge`, `title`, `detail`, `pills:[{label,value,color?}]`, and `position: top-right|bottom-left|top-left`. The floating card uses an isolated Shadow DOM and `pointer-events:none`, then is removed after recording or on failure. `zoom` accepts `level`, `transition`, and either `selector` or `target:{x,y}`. A selector uses the center of a visible element; target coordinates are 0–1 fractions of the web viewport. The script includes browser chrome offsets measured from `outerWidth - innerWidth` and `outerHeight - innerHeight` when converting to full-window normalized coordinates. The zoom range matches its beat and must satisfy the 600 ms minimum.
 
@@ -131,3 +142,31 @@ The script applies optional settings, builds a fingerprinted zoom proposal and r
 `--inspect <url>` opens an isolated stage, waits for the page to settle, and returns viewport, scroll container, and interactive element details with selectors and positions; no playbook is needed. `--rehearse` runs actions in order and checks zoom selectors in the stage without recording. Page actions still take effect; use it only on pages where those actions are permitted.
 
 For Playbook zooms, `mode` defaults to `manual`, which requires one `selector` or `target`. Explicit `auto` follows pointer intents and must not include a target. A selector is resolved before the beat actions, so later scrolling does not change its target.
+
+## Multi-shot batch pipeline and layered auditing
+
+For multi-segment demonstrations or shotlists, reuse these two general tools instead of one-off glue scripts:
+
+- **Serial capture overlapped with parallel post-processing (`scripts/batch_record.py`)**: screen capture and window focus stay strictly serial on the main thread, while each completed take is handed off immediately to a background pool for auditing, transition contact strips, and optional export (`--export-workers`, default `1`; multiple `attach` shots targeting the same voice-over project serialize automatically). **Omitting `profile` preserves each playbook's own settings (keeping automatic zoom and click ripples enabled by default)**; opt-in `balanced`, `subtle`, and `interactive` profiles keep auto-zoom and click ripples with gentle default magnification, while `calm` disables them when explicitly requested. Run `--dry-run` first to validate the manifest and output conflicts; `--state` persists atomically after each shot so `--resume` recovers cleanly from partial failures; replacing an existing `exportOut` requires `--overwrite`.
+- **Layered metadata audit and transition contact strips (`scripts/audit_project.py`)**: single still frames often miss zoom pumping, page-load flashes, lazy-load placeholders, and failed UI transitions. Audits projects in parallel (`oilstudio audit` with automatic fallback to `context --no-pauses` + `settings get`): hard structural defects (`screen_gaps_remaining`) fail by default, zoom pacing checks are advisory `warning`s (pass `--strict` to fail on them), and `info` notes never fail `passed`. For a single project, extracts `--offsets` (default `-300,100,600,1500` ms) around `--transitions` or `--transitions-from-report` into labeled horizontal contact strips (`--strip-dir`, Pillow → `ffmpeg` → individual PNGs) and optional `--shards N` review manifests paired with aligned transcript text.
+
+Minimal `shots.json` manifest format (`canvasAspect` uses an `{"x":4,"y":3}` object; relative `exportOut` paths resolve from the manifest directory and must sit outside `.oilstudio` packages):
+
+```json
+{
+  "defaults": {
+    "profile": "balanced",
+    "settings": {"style": {"canvasAspect": {"x": 4, "y": 3}}},
+    "export": {"resolution": "1080p", "fps": 60}
+  },
+  "shots": [
+    {"id": "shot-01", "playbook": "playbooks/01.json", "verifyAtMs": [2400], "exportOut": "out/01.mp4"}
+  ]
+}
+```
+
+```sh
+python3 -B <Skill-directory>/scripts/batch_record.py --manifest shots.json --dry-run
+python3 -B <Skill-directory>/scripts/batch_record.py --manifest shots.json --state batch-state.json --resume --strip-dir ./strips
+python3 -B <Skill-directory>/scripts/audit_project.py <project.oilstudio> --max-zoom 1.25 --transitions-from-report report.json --strip-dir ./strips --shards 3
+```

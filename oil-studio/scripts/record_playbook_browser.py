@@ -8,6 +8,7 @@ sys.dont_write_bytecode = True
 import json
 import locale
 import os
+import re
 import secrets
 import select
 import subprocess
@@ -42,6 +43,12 @@ MESSAGES: dict[str, dict[str, str]] = {
     "browserSpaceType": {"zh-Hans": "browser.space 或 browser.spaceId 必须是字符串或整数。", "en": "browser.space or browser.spaceId must be a string or integer."},
     "browserPageFormat": {"zh-Hans": "browser.page 必须是 user 或已存在的 Page 标签（例如 p1）。", "en": "browser.page must be user or an existing page label, such as p1."},
     "cropBrowserChromeBoolean": {"zh-Hans": "browser.cropBrowserChrome 必须是布尔值。", "en": "browser.cropBrowserChrome must be a Boolean."},
+    "chromeCropInvalid": {"zh-Hans": "browser.chromeCrop 必须是 all、tab-bar-only、none，或包含有效 topFraction / topPx 的对象。", "en": "browser.chromeCrop must be all, tab-bar-only, none, or an object with a valid topFraction or topPx."},
+    "autoZoomInvalid": {"zh-Hans": "autoZoom 必须是 replace、off 或 keep。", "en": "autoZoom must be replace, off, or keep."},
+    "warmupTabsBoolean": {"zh-Hans": "browser.warmupTabs 必须是布尔值。", "en": "browser.warmupTabs must be a Boolean."},
+    "setupScriptNonempty": {"zh-Hans": "setupScript 必须是非空字符串。", "en": "setupScript must be a non-empty string."},
+    "localServerInvalid": {"zh-Hans": "browser.localServer 必须包含可读的本地目录 root，mount 可选且须以 / 开头。", "en": "browser.localServer must specify a readable local root directory, with an optional mount path starting with /."},
+    "autoZoomOffReason": {"zh-Hans": "关闭录制自动缩放，保持画面稳定", "en": "Remove recorded automatic zooms to keep framing steady"},
     "preflightSecondsRange": {"zh-Hans": "browser.preflightSeconds 必须在 0–10 秒。", "en": "browser.preflightSeconds must be between 0 and 10 seconds."},
     "preflightContainsArray": {"zh-Hans": "browser.preflightContains 必须是字符串数组，且各项非空。", "en": "browser.preflightContains must be an array of non-empty strings."},
     "preflightTextNeedsPreflight": {"zh-Hans": "设置了 browser.preflightContains 或 preflightForbid 时不能关闭开录前检查（browser.preflight）。", "en": "browser.preflightContains and preflightForbid require the pre-recording check (browser.preflight) to stay on."},
@@ -369,6 +376,47 @@ def open_tab(tab: str, url: str) -> None:
     bridge = _ACTIVE_BRIDGE
     require(bridge is not None, "browserBridgeMissing")
     bridge.open_tab(tab, url)
+
+
+def wrap_isolated_script(script: str) -> str:
+    """Wrap a user script in an isolated async function expression for browser-side evaluation."""
+    stripped = script.strip()
+    if re.match(r"^(?:async\s+)?\(\s*\)\s*=>", stripped):
+        expr = stripped.rstrip(";").rstrip()
+        body = f"return await ({expr})();"
+    else:
+        body = script
+    return f"async () => {{\n{body}\n}}"
+
+
+def run_isolated_script(space: Any, script: str, page_ref: str = "p1", timeout: float = 60) -> Any:
+    fn_expr = wrap_isolated_script(script)
+    bridge = _ACTIVE_BRIDGE
+    require(bridge is not None, "browserBridgeMissing")
+    return bridge.eval_page(fn_expr, timeout=timeout)
+
+
+def warmup_page(space: Any, page_ref: str = "p1", timeout: float = 8.0) -> dict[str, Any]:
+    """Wait for the active tab to finish loading and paint visible images so lazy assets are ready."""
+    deadline = time.monotonic() + max(0.5, timeout)
+    last: dict[str, Any] = {"ready": "loading", "pendingImages": 0}
+    while time.monotonic() < deadline:
+        last = browser_call(space, '''return await page.evaluate(async () => {
+  const imgs = Array.from(document.querySelectorAll("img")).filter(img => {
+    const r = img.getBoundingClientRect();
+    const s = getComputedStyle(img);
+    return r.width > 1 && r.height > 1 && r.bottom > 0 && r.right > 0
+      && r.top < innerHeight && r.left < innerWidth
+      && s.display !== "none" && s.visibility !== "hidden" && parseFloat(s.opacity || "1") > 0;
+  });
+  const pendingImages = imgs.filter(img => !img.complete || img.naturalWidth === 0).length;
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  return { ready: document.readyState, visibleImages: imgs.length, pendingImages };
+});''', timeout=min(15.0, max(5.0, timeout + 2.0)), page_ref=page_ref)
+        if last.get("ready") == "complete" and int(last.get("pendingImages", 0)) == 0:
+            return last
+        time.sleep(0.15)
+    return last
 
 
 def page_metrics(space: Any, source: dict[str, Any], page_ref: str = "p1") -> dict[str, float]:
@@ -708,7 +756,7 @@ return true;''', timeout=max(60, action.get("durationMs", 600) / 1000 + 15), pag
         inject_hud(space, beat.get("hud"), page_ref)
     elif kind == "eval":
         ensure_active()
-        browser_call(space, f'const value = await page.evaluate({json.dumps(action["script"], ensure_ascii=False)}); return value ?? true;', page_ref=page_ref)
+        run_isolated_script(space, action["script"], page_ref=page_ref)
         ensure_active()
         inject_hud(space, beat.get("hud"), page_ref)
     elif kind == "wait":

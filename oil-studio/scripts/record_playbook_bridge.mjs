@@ -284,6 +284,13 @@ async function handle(request) {
     current = page;
     return { tab: request.tab, page: page.label };
   }
+  if (request.op === "evalPage") {
+    const fn = String(request.fn ?? "");
+    const value = BRIDGE.mode === "stage"
+      ? await current.evaluate(fn)
+      : await current.evaluate(`(${fn})()`);
+    return value ?? true;
+  }
   const body = new AsyncFunction("page", "task", request.body);
   return await body(current, host.task);
 }

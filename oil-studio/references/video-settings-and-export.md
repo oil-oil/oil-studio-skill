@@ -1,6 +1,6 @@
 # 工程配置与导出
 
-用于调整录屏工程的画面、声音、字幕样式、水印和导出选项。只通过命令行操作，不直接改工程包。
+用于调整录屏工程的画面、声音、字幕样式、水印和导出选项。只通过命令行操作，不直接改工程包。返回 [SKILL.md](../SKILL.md)。
 
 ## 读取与修改
 
@@ -8,7 +8,11 @@
 oilstudio settings schema
 oilstudio settings get <工程> --out <新临时文件.json>
 oilstudio settings apply <工程> <修改.json> --review
+oilstudio preset list
+oilstudio preset apply <工程> <预设ID或名称> [--review]
 ```
+
+需要直接套用已保存的样式预设（如竖屏预设、内置样式）时，可先用 `oilstudio preset list` 查编号与名称，再用 `oilstudio preset apply <工程> <预设>` 套用（走同一套设置提案、直接生效偏好与撤销链；包含自定义图片素材的预设请在 App 预设面板中套用；若旧版 CLI 不支持 `preset`，改用 `settings apply` 逐项提交）。
 
 `schema.fields` 是当前版本的可修改字段清单，包含 `section`、`key`、`type`、`default`、`minimum`、`maximum`、`values`。不要凭猜测填字段或数值。`settings get` 返回 `schemaVersion`、`projectFingerprint` 与 `settings`；在临时文件里写补丁，只放用户要改的字段。例如：
 
@@ -58,4 +62,4 @@ GIF 使用 `--gif-width <像素>`、`--gif-fps <帧率>`；不接受 MP4 的质�
 
 目标已存在时按用户已有覆盖授权处理，未获授权则询问；带 `--overwrite` 才会覆盖。导出前先确认章节进度条无区段宽度告警（`chapters get` 的 `warnings` 为空），避免导出后标题被截断。导出需满足 App 的授权要求，不能绕过。最终回执包含 `path`、`format`、`width`、`height`、`fps`、`quality`、`codec`、`durationMs`、`warnings`，另有实际导出的 `srt` 路径；GIF 的 `codec` 为 null。完成前不宣称文件已导出。
 
-需要不含背景、摄像头/头像、字幕和缩放的原始录屏干净帧用作封面或配图素材时，对含屏幕轨的工程运行 `oilstudio frame <工程> --source-ms <毫秒> --zoom none --out <路径.png>`。
+需要不含背景、裁剪、摄像头/头像、字幕和缩放的原始录屏干净帧用作封面、配图或 OCR 定位时，对含屏幕轨的工程运行 `oilstudio frame <工程> --source-ms <毫秒> --zoom none --out <路径.png>`；需要核验已应用 `cropNormalized` 与背景样式但无缩放（`1.0×`）的成片构图时，加上 `--composed`（`oilstudio frame <工程> --output-ms <毫秒> --zoom none --composed --out <路径.png>`；若旧版 CLI 不支持 `--composed`，改用不带 `--composed` 的普通 `frame` 核对）。

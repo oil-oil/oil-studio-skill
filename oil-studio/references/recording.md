@@ -2,6 +2,8 @@
 
 用命令行录一段操作演示时的规矩。返回 [SKILL.md](../SKILL.md)。
 
+目录：[分工](#分工) · [录之前](#录之前) · [申报位置](#申报位置) · [录的时候](#录的时候) · [出错时](#出错时) · [录完之后](#录完之后) · [网页 Playbook](#网页-playbook) · [批量录制流水线与多层审片](#批量录制流水线与多层审片)
+
 录制时不直接绘制标题、图片或打码。录制结束后如需添加标题、标签、图片/B-roll 或遮盖敏感画面，按 SKILL.md 的「添加画面元素与打码」用 `plan submit` 提交；提案字段、素材导入和画面验证步骤见[提案格式](proposal-formats.md)。
 
 按拍编排网页演示、解剖卡片或重点缩放时，使用下面的[网页 Playbook](#网页-playbook)。该脚本只用网页自动化 Node 接口控制页面，严禁使用 Computer Use。演示默认不加字幕，除非用户明确要求。
@@ -11,7 +13,7 @@
 - `oilstudio record` 负责准备窗口与控制录制；点击和移动可选择用 `--perform` 原生执行。
 - 操作桌面应用时，按手头工具选择最稳的方式：
   1. **若你有自带且好用的 Computer Use 工具**：可直接操作目标窗口（真实鼠标点击落入被录窗口会被自动记录，也可在点击前调用 `oilstudio record click --at <x>,<y>` 申报精确中心点）。
-  2. **若没有自带桌面工具或希望免截图精准操作**：优先使用 `agent-desktop`（`agent-desktop snapshot --app <App名> -i --compact --include-bounds` 获取元素 `@ref` 与 `bounds`，将元素中心换算为窗口比例后调用 `oilstudio record click --at-fraction <u>,<v>`，再调用 `agent-desktop click <ref>`；输入文字时使用 `agent-desktop type --headed --interval-ms 55 <ref> <文本>` 逐字输入并显示输入框内的竖线光标，全程不抢物理鼠标）。
+  2. **若没有自带桌面工具或希望免截图精准操作**：可使用辅助功能类桌面控制工具（如 `agent-desktop`）获取控件引用与边界，将中心换算为窗口比例后调用 `oilstudio record click --at-fraction <u>,<v>` 再触发点击；输入文字时使用逐字输入模式以显示自然光标，全程不抢物理鼠标。
   3. 若以上工具都不可用，告诉用户"我可以替你开始和停止录制，操作需要你来做"，由用户决定是否继续。
 
 ## 录之前
@@ -20,6 +22,9 @@
 - 用 `oilstudio record prepare --source <id> --size 1280x800 --center --activate` 调整窗口，也可把 `--size`、`--position X,Y`、`--center`、`--activate` 加到 `record start`。`--position` 与 `--center` 互斥；调整外部窗口需要辅助功能权限。窗口被其他窗口挡住也能录到，但你自己的工具通常需要它在最前面才能操作。
 - 关掉或移开会弹出通知、会出现在被录窗口里的无关内容。
 - 只录用户要的那个窗口。不要录整块屏幕，除非用户明确要求；不要去录聊天、邮件这类无关的窗口。
+- 录前清干扰：收起与本次讲解主题无关的侧栏、工具条、编辑告警或浏览器翻译/更新浮条，去掉可见 URL 的追踪参数；画面以当前讲解目标为主体（展示产品界面时避免无关配置或日志抢镜，代码或排错教学则突出目标代码与关键输出）；演示本地静态文件时用本机 HTTP 服务（或 `browser.localServer`）访问，避免地址栏暴露本机目录路径。
+- 多标签或交互演示前先预热与干跑：提前打开并切到前台预热需要展示的标签页（确保懒加载图片已绘制），提前实测会改变画面状态的选择器或脚本，避免录完才发现未切换或灰框。
+- 独立镜头（非紧贴词级时间的口播补录）可在起止各留约 `0.5–1.0s` 稳态余量，避免切点撞在页面刚动完的瞬间。
 
 ## 申报位置
 
@@ -143,8 +148,12 @@ Playbook JSON 形状如下：
 - `source` 用显式 `sourceId`，或 `app` / `title` 匹配窗口；同时给出多个条件时必须全部满足，结果必须唯一且是窗口。`app` 按大小写不敏感的完整名称匹配；`title` 默认按大小写不敏感的子串匹配，设 `exactTitle:true` 时改为精确匹配。首拍首个动作必须是 `open`，它只用于预置录制开场，不会在录制开始后重复导航。
 - 脚本从已打开页面读取实际标题，再核对原生采集窗口的标题；只给 `sourceId` 时不需要另写 `title`，实际标题仍会用于确认没有选错窗口。
 - `browser.host` 与 `browser.cdpURL` 见[浏览器宿主](#浏览器宿主)；`browser.page` 只用于 `browser` 宿主（任务空间里的页面标签，或 `user`）。独立舞台每次都是新窗口，不能设置 `source.sourceId`，请改用 `source.title` 或 `app`；`sourceId` 适合 cdp 宿主下已打开的浏览器窗口。`browser.scratchDir` 指定临时文件的父目录；每次运行都会在系统临时目录或该父目录下创建独立目录，不能复用固定目录。常驻进程与独立舞台的本机控制接口都使用每次运行随机生成的会话令牌，只监听本机。
-- `browser.tabs` 是开录前预先打开的其他标签页：`[{"id": "admin", "url": "https://…"}]`，`id` 不能是 `main`（首个 `open` 的页面）。只有 cdp 与 `browser` 宿主支持。录制中用 `{"action": "switchTab", "tab": "admin"}` 切过去，用 `"tab": "main"` 切回；切换是瞬时的，不会重新加载，HUD 会跟到切过去的标签页上。
-- 命令行帮助、校验和运行错误优先使用 `OILSTUDIO_LANGUAGE`（`zh-Hans` 或 `en`），未设置时跟随系统 locale，无法识别时使用英文。JSON 字段名不随语言变化。
+- `browser.tabs` 是开录前预先打开的其他标签页：`[{"id": "admin", "url": "https://…", "setupScript": "可选初始化 JS"}]`，`id` 不能是 `main`（首个 `open` 的页面）。只有 cdp 与 `browser` 宿主支持。配置了 `browser.tabs` 时默认开启 `browser.warmupTabs: true`（无额外标签页时默认关闭，可显式设为 `true` 开启），开录前会逐一将各标签页切到前台执行 `setupScript` 并等待可见图片解码完成再切回 `main`，消除后台懒加载灰框；可设为 `false` 跳过。录制中用 `{"action": "switchTab", "tab": "admin"}` 切过去，用 `"tab": "main"` 切回；切换是瞬时的，不会重新加载，HUD 会跟到切过去的标签页上。
+- `browser.chromeCrop` 控制浏览器顶部栏裁切，优先级高于布尔项 `cropBrowserChrome`：`"all"`（默认，裁掉全部顶部栏）、`"tab-bar-only"`（按开录前 OCR 自动定位地址栏位置，仅裁掉标签栏并保留地址栏）、`"none"`（不裁切），或显式指定 `{"topFraction": 0.05}` / `{"topPx": 44}`。
+- `browser.setupScript` 在开录前对主页面执行初始化脚本；`eval` 与 `setupScript` 均自动包在独立异步函数作用域中运行，支持 `await` 与箭头函数，并避免多次执行时 `const` / `let` 同名冲突。
+- `browser.localServer`（`{"root": "<本地目录>", "mount": "/demo"}`）可在开录前启动临时本机静态服务，URL 中的 `{{localServer}}` 会自动替换为 `http://127.0.0.1:<端口>/demo`，避免地址栏露出本机路径。
+- 顶层 `autoZoom` 控制录制期与录后的自动点击缩放：`"replace"`（默认，保留自动缩放与点击波纹，并在 `zoom` 拍子重叠时以拍子缩放替换自动缩放）、`"keep"`（保留全部自动缩放；拍子缩放不得与其重叠）、`"off"`（仅在用户明确要求关闭时使用，全程关闭并清理本段自动点击缩放）。
+- `record_playbook.py` 的命令行帮助、校验和运行错误优先使用 `OILSTUDIO_LANGUAGE`（`zh-Hans` 或 `en`），未设置时跟随系统 locale，无法识别时使用英文；`batch_record.py` 与 `audit_project.py` 输出英文命令行提示与结构化 JSON。JSON 字段名不随语言变化。
 - `settings` 是 `settings apply` 的 `settings` 对象，可选；只写要改的分组和字段。
 - **默认不加字幕**：只有当用户明确要求加字幕时，才设置 `"settings": {"subtitles": {"enabled": true}}` 并在各拍填写 `subtitle`。未显式开启 `settings.subtitles.enabled: true` 时不提交字幕，导出也固定使用 `--subtitles none`。
 - `hud` 可写 `badge`、`title`、`detail`、`pills:[{label,value,color?}]` 和 `position`。浮卡使用独立 Shadow DOM、`pointer-events:none`，不会接管页面交互，录制结束或失败清理。
@@ -159,3 +168,31 @@ Playbook JSON 形状如下：
 `PERMISSION_REQUIRED` 表示缺少录制或辅助功能授权，或 App 需要重新打开（见“出错时”）；窗口匹配不唯一、目标被遮挡或窗口拒绝调整返回 `VALIDATION_FAILED`。
 
 `--inspect <url>` 打开独立舞台并等待页面稳定，输出视口、可滚动容器和交互元素的选择器与位置；无需 Playbook。`--rehearse` 在独立舞台按顺序运行所有动作并检查缩放选择器，不启动录制；页面动作仍会产生实际效果，请只对允许操作的页面使用。
+
+## 批量录制流水线与多层审片
+
+需要连续录制多段演示或分镜时，可用以下两个通用脚本替代手写临时胶水脚本：
+
+- **串行采集 + 后台并行后处理（`scripts/batch_record.py`）**：单机屏幕采集与窗口焦点必须串行，每段 `record stop` 后立即移交后台线程池并发执行体检、连拍抽帧与可选导出（`--export-workers` 默认 `1`；同一口播工程的多段 `attach` 自动串行后处理避免包竞争）。**不写 `profile` 时保持每个 Playbook 自身设置（默认保留自动缩放与点击波纹）**；可选档位 `balanced` / `subtle` / `interactive` 均保留自动缩放与点击波纹并设置温和倍率，仅显式指定 `calm` 时关闭缩放与波纹。执行前先用 `--dry-run` 校验清单与输出冲突；每录完/处理完一段自动原子持久化 `--state`，失败时保留已完成项供 `--resume` 断点续录；覆写已有 `exportOut` 需显式传 `--overwrite`。
+- **多层自动化体检与状态跃迁连拍（`scripts/audit_project.py`）**：单帧静图容易漏掉动态播放中的频繁推拉、白屏闪烁、懒加载灰框与交互未切换。支持多工程并行体检（优先 `oilstudio audit`，旧版自动回退 `context --no-pauses` + `settings get`）：硬性结构缺口（`screen_gaps_remaining`）默认判失败，缩放倍率与间隔为建议性 `warning`（加 `--strict` 才判失败），`info` 提示不拉低通过状态。单工程下支持按 `--transitions` / `--transitions-from-report` 与可选 `--offsets`（默认 `-300,100,600,1500`）并行抽帧拼成横向连拍条（`--strip-dir`，Pillow → `ffmpeg` → 散图），以及 `--shards N` 附带同期口播文本的分片审片清单。
+
+`shots.json` 最小清单格式（`canvasAspect` 使用 `{"x":4,"y":3}` 对象；相对 `exportOut` 相对清单目录解析，必须位于 `.oilstudio` 包外）：
+
+```json
+{
+  "defaults": {
+    "profile": "balanced",
+    "settings": {"style": {"canvasAspect": {"x": 4, "y": 3}}},
+    "export": {"resolution": "1080p", "fps": 60}
+  },
+  "shots": [
+    {"id": "shot-01", "playbook": "playbooks/01.json", "verifyAtMs": [2400], "exportOut": "out/01.mp4"}
+  ]
+}
+```
+
+```sh
+python3 -B <Skill目录>/scripts/batch_record.py --manifest shots.json --dry-run
+python3 -B <Skill目录>/scripts/batch_record.py --manifest shots.json --state batch-state.json --resume --strip-dir ./strips
+python3 -B <Skill目录>/scripts/audit_project.py <工程.oilstudio> --max-zoom 1.25 --transitions-from-report report.json --strip-dir ./strips --shards 3
+```

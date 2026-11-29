@@ -6,7 +6,7 @@ For English instructions, start at [en/SKILL.en.md](en/SKILL.en.md). For Chinese
 
 Requires an Apple silicon Mac running macOS 15 or later and an Oil Studio recording project (`.oilstudio`). An existing MP4/MOV/M4V can be imported as a new project first; quick edits of videos the user doesn't want in Oil Studio don't use this Skill. The agent accesses projects exclusively through `oilstudio` and never reads or writes files inside a `.oilstudio` package directly; existing projects from other recording apps are imported read-only first without altering the original. Chapter progress bars (top or bottom) apply immediately and can be edited or undone in the app.
 
-Recording permissions are granted by the user in macOS and Oil Studio, and only capture the window or region specified. On-device Whisper transcription never uploads audio; Alibaba Cloud Bailian uploads audio to the selected region only when configured and chosen. Initial captions are generated and saved via `subtitles generate` (undoable); `transcribe` prepares the transcript cache only. Project settings are managed via `settings schema/get/apply`, and exports support MP4, GIF, and SRT. Editing and zoom proposals await user confirmation in the app by default (when global automatic AI edits are enabled, or on autonomous agent recordings prior to toggling the global switch, changes apply immediately and remain undoable with ⌘Z).
+Recording permissions are granted by the user in macOS and Oil Studio, and only capture the window or region specified. On-device Whisper transcription never uploads audio; cloud transcription or text-to-speech providers (such as Alibaba Cloud Bailian or other configured providers in Settings) upload data only when configured and selected. Initial captions are generated and saved via `subtitles generate` (undoable); `transcribe` prepares the transcript cache only. Project settings and presets are managed via `settings` / `preset` commands, fast read-only checks via `audit`, and exports support MP4, GIF, and SRT. Editing and zoom proposals await user confirmation in the app by default (when global automatic AI edits are enabled, or on autonomous agent recordings prior to toggling the global switch, changes apply immediately and remain undoable with ⌘Z). Optional helper scripts (`record_playbook.py`, `batch_record.py`, `audit_project.py`, `verify_plan.py`) use Python 3 standard library; web playbooks additionally use Node.js (22+ for `cdp`) and `swiftc` for the default `stage-window`, while transition contact-strip tiling optionally uses Pillow or `ffmpeg` (falling back to individual PNGs).
 
 ---
 
@@ -18,7 +18,7 @@ Recording permissions are granted by the user in macOS and Oil Studio, and only 
 
 `en/SKILL.en.md` 与中文入口放在同一个包内，作为同一个已安装 Skill 的替代语言入口；它不是第二个需要安装或自动发现的 Skill。两版参考资料分别存放，便于按当前语言读取。
 
-精剪默认检查重说、口误和可切开的犹豫音；句中的“呃、嗯”也会按词义和接缝判断。每个检测候选都有删除、保留或待复核的结论；校验方案合法不代表口头禅已全部处理。包内提供可选的 Python 3 覆盖检查器，仅使用标准库、只读分析文件，不修改工程，也不代替声音和画面判断。没有 Python 时仍可按相同规则人工核对，不影响 CLI 主流程。
+精剪默认检查重说、口误和可切开的犹豫音；句中的“呃、嗯”也会按词义和接缝判断。每个检测候选都有删除、保留或待复核的结论；校验方案合法不代表口头禅已全部处理。包内提供可选的 Python 3 辅助脚本（覆盖检查 `verify_plan.py`、网页编排录制 `record_playbook.py`、多镜头流水线 `batch_record.py` 与分层体检连拍 `audit_project.py`），核心仅依赖标准库且不直接修改 `.oilstudio` 包；网页 Playbook 另需 Node.js（`cdp` 宿主需 22+）与默认 `stage-window` 所需的 `swiftc`，连拍拼图可选 Pillow 或 `ffmpeg`（缺省时自动输出单帧 PNG）。没有这些可选依赖时不影响 `oilstudio` 命令行主流程。
 
 ## 安装与配置
 
