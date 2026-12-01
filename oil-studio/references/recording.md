@@ -19,8 +19,9 @@
 ## 录之前
 
 - 先和用户确认要演示什么、从哪个画面开始、到哪一步结束。步骤多于十步时先把步骤列给用户看。
-- 用 `oilstudio record prepare --source <id> --size 1280x800 --center --activate` 调整窗口，也可把 `--size`、`--position X,Y`、`--center`、`--activate` 加到 `record start`。`--position` 与 `--center` 互斥；调整外部窗口需要辅助功能权限。窗口被其他窗口挡住也能录到，但你自己的工具通常需要它在最前面才能操作。
-- 关掉或移开会弹出通知、会出现在被录窗口里的无关内容。
+- **画布比例与可读性守卫**：录演示或给口播补画面前，先读取目标工程的 `canvasAspect` 与 `screenFraming`（通过 `settings get` 或 `context`）。采集窗口或区域的宽高比必须与目标画布一致（例如 `4:3` 工程录 `4:3` 窗口，不要把 `16:9` 塞进 `4:3` 造成双重黑边和文字过小不可读）；高分屏（HiDPI）上优先将窗口逻辑宽度设为约 `1000–1280` DIP 以保证字体锐利；工程本身已配置画布壁纸/留白时，只录目标应用窗口，不要额外把桌面壁纸边框一起录进去。
+- 用 `oilstudio record prepare --source <id> --size 1280x800 --center --activate` 调整窗口，也可把 `--size`、`--position X,Y`、`--center`、`--activate` 加到 `record start`。`--position` 与 `--center` 互斥；macOS 调整外部窗口需要辅助功能权限。窗口被其他窗口挡住也能录到，但你自己的工具通常需要它在最前面才能操作。
+- 关掉或移开会弹出通知、会出现在被录窗口里的无关内容。为演示启动 Chrome/Edge 时，使用干净临时配置目录，或加上 `--disable-session-crashed-bubble` 并保持干净的 `Preferences`（`exit_type: "Normal"`、`exited_cleanly: true`），避免出现「要恢复页面吗？」气泡。
 - 只录用户要的那个窗口。不要录整块屏幕，除非用户明确要求；不要去录聊天、邮件这类无关的窗口。
 - 录前清干扰：收起与本次讲解主题无关的侧栏、工具条、编辑告警或浏览器翻译/更新浮条，去掉可见 URL 的追踪参数；画面以当前讲解目标为主体（展示产品界面时避免无关配置或日志抢镜，代码或排错教学则突出目标代码与关键输出）；演示本地静态文件时用本机 HTTP 服务（或 `browser.localServer`）访问，避免地址栏暴露本机目录路径。
 - 多标签或交互演示前先预热与干跑：提前打开并切到前台预热需要展示的标签页（确保懒加载图片已绘制），提前实测会改变画面状态的选择器或脚本，避免录完才发现未切换或灰框。
@@ -64,22 +65,22 @@
 | `record stop` 返回 `CANCELLED` | 用户放弃了这次录制，没有工程。停止，问用户接下来怎么做 |
 | `NO_RECORDING` | 当前没有你发起的录制。运行 `oilstudio record status` 看 `last` 里有没有刚才的结果 |
 | `SOURCE_NOT_FOUND` | 窗口已经关闭或换了。重新运行 `record sources` |
-| `APP_REQUIRED` | Oil Studio 没有运行。运行 `open -a "Oil Studio"` 后重试一次 |
-| `PERMISSION_REQUIRED` | 把 `message` 和 `hint` 告诉用户后停止：缺屏幕录制等授权时请用户在 App 的权限页授权；提示沙箱限制本机连接时请用户允许在沙箱外运行 `oilstudio`（不要重开 App）；提示 App 已被移动或删除时，请用户退出 Oil Studio，再从“应用程序”文件夹重新打开 |
+| `APP_REQUIRED` | Oil Studio 没有运行。macOS 运行 `open -a "Oil Studio"`，Windows 从开始菜单或安装路径启动后重试一次 |
+| `PERMISSION_REQUIRED` | 把 `message` 和 `hint` 告诉用户后停止：macOS 缺屏幕录制/辅助功能授权时请用户在系统或 App 权限页授权；Windows 弹出应用内 Agent 录制授权提示时请用户点击「允许」；提示沙箱限制本机连接时请用户允许在沙箱外运行 `oilstudio`（不要重开 App）；提示 App 已被移动或删除时，请用户退出 Oil Studio，再从“应用程序”文件夹或安装位置重新打开 |
 
 你的工具中途失败、无法继续操作时，先运行 `oilstudio record stop`（或 `--discard`），不要让录制一直开着。
 
 ## 录完之后
 
 1. `oilstudio idle <工程> --submit`：删掉操作之间的等待，并对齐延迟点击、按保留片段与画面变化区域重构自动缩放。你自己录的工程会直接生效。
-2. 想确认结果：`oilstudio context <工程> --out <临时文件>` 看新的时长和片段；用 `oilstudio frame <工程> --output-ms <毫秒> --out <png>` 抽查几个时刻。
+2. **录后关键节拍视觉抽查**：`oilstudio audit` 只检查元数据，不会代替看图。录完或并入片段后，在每个片段边界与关键动作节拍运行 `oilstudio frame <工程> --output-ms <毫秒> --out <png>`，逐项确认：(1) 目标窗口确实切到了前台，文字锐利可读；(2) 零意外弹窗（剪贴板权限框、Chrome/Edge「要恢复页面吗？」气泡、系统通知吐司等）；(3) 浮层控件（如录制条、HUD）位于字幕与摄像头画中画上方且不被遮挡。同时可用 `oilstudio context <工程> --out <临时文件>` 核对新的时长和片段。
 3. 自动生成的缩放跟随你申报的点击。画面上的小字看不清，或某一步没有申报而需要推近时，按 SKILL.md 的"调整缩放"补充或修改。
 4. 需要标题、标签、图片/B-roll 或打码时，按 SKILL.md 的"添加画面元素与打码"提交并核对提案回执。打码是固定区域，不会自动跟踪移动对象；应用后用 `frame --text` 检查遮盖，再检查导出成片。
 5. 用户要成片：`oilstudio export <工程> --out <路径.mp4>`。有打码时先确认遮盖已应用，并抽查导出的敏感区间。
 
 ## 网页 Playbook
 
-适合网页步骤多、需要连续演示，或要在画面上突出指标与重点的录制。脚本先在所选浏览器宿主里打开首个 URL，再用 Oil Studio CLI 选取并录制唯一匹配的窗口；需要 App 已运行，并由用户完成录制授权。录制默认关闭麦克风、摄像头、系统声音和字幕（除非用户明确要求加字幕，否则不要开启字幕或填写 `subtitle`）。整段运行只启动一个常驻的网页自动化进程，每一步几乎没有调度延迟。
+适合网页步骤多、需要连续演示，或要在画面上突出指标与重点的录制。脚本先在所选浏览器宿主里打开首个 URL，再用 Oil Studio CLI 选取并录制唯一匹配的窗口；需要 App 已运行，并由用户完成录制授权。录制默认关闭麦克风、摄像头、系统声音和字幕（除非用户明确要求加字幕，否则不要开启字幕或填写 `subtitle`）。整段运行只启动一个常驻的网页自动化进程，每一步几乎没有调度延迟。同一份 Playbook JSON 在 macOS 与 Windows 上通用。
 
 ### 浏览器宿主
 
@@ -87,14 +88,20 @@
 
 | 宿主 | 何时用 | 说明 |
 | --- | --- | --- |
-| `stage-window`（默认） | 公开页面，不需要登录 | 系统 WebKit 的无边框独立窗口，没有任何浮层；只有一个页面，不能切换标签页。需要 `node` 与 Xcode 命令行工具的 `swiftc`。 |
-| `cdp` | 需要登录态、多个标签页，或要滚动跨域内嵌页面 | 经调试端口连接用户自己启动的 Chromium 系浏览器（Chrome、Edge、Brave 等），用原生鼠标与滚轮事件操作，不画任何浮层。写 `"browser": {"cdpURL": "http://127.0.0.1:9222"}` 即使用。需要 Node.js 22 或更新版本。 |
+| `stage-window`（默认） | 公开页面，不需要登录 | macOS 使用系统 WebKit 无边框独立窗口（需 `node` 与 Xcode 命令行工具的 `swiftc`）；Windows 自动启动托管的 Edge/Chrome `--app` 独立 CDP 舞台窗口（临时隔离配置目录 + `--disable-session-crashed-bubble`，需 Edge/Chrome 与 Node.js 22+）。无自动化浮层，只有一个页面，不能切换标签页。 |
+| `cdp` | 需要登录态、多个标签页，或要滚动跨域内嵌页面 | 经调试端口连接用户自己启动的 Chromium 系浏览器（Chrome、Edge、Brave 等），用原生鼠标与滚轮事件操作，不画任何浮层。写 `"browser": {"cdpURL": "http://127.0.0.1:9222"}` 即使用。需要 Node.js 22 或更新版本（macOS / Windows 通用）。 |
 | `browser` / `ego-browser` | 只在用户明确要求时 | Agent 浏览器的任务空间。接管期间会一直显示控制条和动作气泡，开录前检查会拦下，通常无法录制。 |
 
-cdp 浏览器由用户启动，或经用户同意后由你运行。用一个专门的资料目录，登录一次以后可以反复使用，不影响日常浏览器：
+cdp 浏览器由用户启动，或经用户同意后由你运行。用一个专门的资料目录（建议加 `--disable-session-crashed-bubble` 避免崩溃恢复气泡），登录一次以后可以反复使用，不影响日常浏览器：
 
 ```sh
-open -na "Google Chrome" --args --remote-debugging-port=9222 --user-data-dir="$HOME/Library/Application Support/Oil Studio Demo Browser"
+# macOS
+open -na "Google Chrome" --args --remote-debugging-port=9222 --disable-session-crashed-bubble --user-data-dir="$HOME/Library/Application Support/Oil Studio Demo Browser"
+```
+
+```powershell
+# Windows (PowerShell)
+Start-Process "msedge.exe" -ArgumentList "--remote-debugging-port=9222", "--disable-session-crashed-bubble", "--no-first-run", "--user-data-dir=$env:LOCALAPPDATA\Oil Studio Demo Browser"
 ```
 
 其他 Chromium 浏览器换掉应用名即可。`browser.cdpURL` 只接受本机地址（`127.0.0.1`、`localhost` 或 `[::1]`）。首个 `open` 的地址已经在某个标签页里打开时（例如用户刚登录好的页面），脚本直接使用这个标签页，不重新加载；`browser.tabs` 里的地址同理。脚本不会关闭用户的浏览器或标签页。

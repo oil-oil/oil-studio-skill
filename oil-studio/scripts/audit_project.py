@@ -38,7 +38,14 @@ class AuditError(Exception):
 
 def run_cli_json(cli: str, *args: str, timeout: float = 180) -> dict[str, Any]:
     cmd = [cli, *map(str, args)]
-    result = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    result = subprocess.run(
+        cmd,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=timeout,
+    )
     payload = parse_cli_json_output(result.stdout, result.stderr)
     if payload is None:
         raise AuditError(f"Non-JSON CLI output for {' '.join(cmd)}: {result.stdout[-400:]}")

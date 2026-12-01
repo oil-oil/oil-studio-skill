@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 from urllib.parse import urlsplit
 
-from record_playbook_browser import StageWindowHost, action_point, browser_call, comparable_urls_match, inject_hud, inspect_page, message, open_tab, page_metrics, run_action, run_isolated_script, selector_point, switch_tab, to_window_point, wait_for_render_stability, warmup_page
+from record_playbook_browser import StageWindowHost, WindowsStageHost, action_point, browser_call, comparable_urls_match, inject_hud, inspect_page, message, open_tab, page_metrics, run_action, run_isolated_script, selector_point, start_stage_host, switch_tab, to_window_point, wait_for_render_stability, warmup_page
 from record_playbook_bridge import BrowserBridge, activate as activate_bridge
 from record_playbook_support import (
     AUTO_ZOOM_MODES as _AUTO_ZOOM_MODES,
@@ -30,6 +30,7 @@ from record_playbook_support import (
     LocalAssetServer,
     cli_supports_option,
     compute_browser_chrome_crop as _compute_browser_chrome_crop,
+    require_outside_project,
     resolve_local_server_urls,
     resolved_chrome_crop_spec,
 )
@@ -413,14 +414,23 @@ def validate_action(beat_id: str, index: int, action: Any, *, allow_local_token:
 
 
 def run_json(command: list[str], timeout: float = 300) -> dict[str, Any]:
-    result = subprocess.run(command, capture_output=True, text=True, timeout=timeout)
+    result = subprocess.run(
+        command,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=timeout,
+    )
     lines = [line for line in result.stdout.splitlines() if line.strip()]
     try:
         value = json.loads(lines[-1]) if lines else {}
     except json.JSONDecodeError as exc:
-        fail("commandNoJSON", command=" ".join(command), line=exc.lineno, column=exc.colno, output=result.stdout[-1000:])
+        combined = result.stdout[-1000:] if result.stdout.strip() else result.stderr[-1000:]
+        fail("commandNoJSON", command=" ".join(command), line=exc.lineno, column=exc.colno, output=combined)
     if result.returncode != 0 or value.get("ok") is False:
-        fail("commandFailed", command=" ".join(command), result=json.dumps(value, ensure_ascii=False))
+        detail = json.dumps(value, ensure_ascii=False) if value else (result.stderr.strip() or result.stdout.strip())[-1000:]
+        fail("commandFailed", command=" ".join(command), result=detail)
     return value
 
 
@@ -445,18 +455,146 @@ def matches_title(actual_title: Any, match: dict[str, Any]) -> bool:
     return expected.casefold() in actual_title.casefold()
 
 
+_WINDOWS_APP_ALIASES: dict[str, set[str]] = {
+    "msedge": {"msedge", "microsoft edge"},
+    "microsoft edge": {"msedge", "microsoft edge"},
+    "chrome": {"chrome", "google chrome"},
+    "google chrome": {"chrome", "google chrome"},
+}
+
+
+def _app_names_match(actual_app: str, expected_app: str) -> bool:
+    actual = actual_app.casefold()
+    expected = expected_app.casefold()
+    if actual == expected:
+        return True
+    if sys.platform != "win32":
+        return False
+    actual_stem = actual.removesuffix(".exe")
+    expected_stem = expected.removesuffix(".exe")
+    if actual_stem == expected_stem:
+        return True
+    aliases = _WINDOWS_APP_ALIASES.get(expected_stem)
+    return bool(aliases and actual_stem in aliases)
+
+
+def _normalize_window_title(title: str) -> str:
+    return title.replace("\u200b", "").strip()
+
+
+def native_title_matches(source_title: Any, page_title: str) -> bool:
+    if not isinstance(source_title, str):
+        return False
+    if source_title == page_title:
+        return True
+    if sys.platform != "win32":
+        return False
+    normalized_source = _normalize_window_title(source_title)
+    normalized_page = _normalize_window_title(page_title)
+    if normalized_source == normalized_page:
+        return True
+    return (normalized_source.startswith(f"{normalized_page} - ")
+        or normalized_source.startswith(f"{normalized_page} \u2014 "))
+
+
+def _source_title(item: dict[str, Any]) -> str:
+    value = item.get("title")
+    if isinstance(value, str) and value:
+        return value
+    name = item.get("name")
+    return name if isinstance(name, str) else ""
+
+
+def _source_dimensions(item: dict[str, Any]) -> tuple[float, float]:
+    width = item.get("width")
+    height = item.get("height")
+    if isinstance(width, (int, float)) and not isinstance(width, bool) \
+            and isinstance(height, (int, float)) and not isinstance(height, bool) \
+            and width > 0 and height > 0:
+        return float(width), float(height)
+    bounds = item.get("bounds")
+    if isinstance(bounds, dict):
+        bw = bounds.get("width")
+        bh = bounds.get("height")
+        if isinstance(bw, (int, float)) and not isinstance(bw, bool) \
+                and isinstance(bh, (int, float)) and not isinstance(bh, bool):
+            return float(bw), float(bh)
+    return 0.0, 0.0
+
+
+def _normalize_selected_source(item: dict[str, Any]) -> dict[str, Any]:
+    width, height = _source_dimensions(item)
+    title = _source_title(item)
+    if item.get("width") == width and item.get("height") == height and item.get("title") == title:
+        return item
+    normalized = dict(item)
+    if width > 0 and height > 0:
+        normalized.setdefault("width", width)
+        normalized.setdefault("height", height)
+    if title and not normalized.get("title"):
+        normalized["title"] = title
+    return normalized
+
+
 def matches_source(item: dict[str, Any], match: dict[str, Any]) -> bool:
     return (("sourceId" not in match or item.get("id") == match["sourceId"])
-        and ("app" not in match or str(item.get("app") or "").casefold() == match["app"].casefold())
-        and matches_title(str(item.get("title") or ""), match))
+        and ("app" not in match or _app_names_match(str(item.get("app") or ""), match["app"]))
+        and matches_title(_source_title(item), match))
 
 
 def pick_source(sources: list[dict[str, Any]], match: dict[str, Any]) -> dict[str, Any]:
     selected = [item for item in sources if matches_source(item, match)]
     require(len(selected) == 1, "sourceMatchCount", count=len(selected))
     require(selected[0].get("kind") == "window", "sourceWindowOnly")
-    require(selected[0].get("width", 0) > 0 and selected[0].get("height", 0) > 0, "sourceDimensions")
-    return selected[0]
+    width, height = _source_dimensions(selected[0])
+    require(width > 0 and height > 0, "sourceDimensions")
+    return _normalize_selected_source(selected[0])
+
+
+def stage_source_match(source_match: dict[str, Any], stage_host: Optional[Any]) -> dict[str, Any]:
+    """Bind managed Windows stage-window matching to the launched browser app without overriding explicit source.app."""
+    if stage_host is None or sys.platform != "win32":
+        return source_match
+    browser_app = getattr(stage_host, "browser_app", "")
+    if not isinstance(browser_app, str) or not browser_app:
+        return source_match
+    bound = dict(source_match)
+    if "app" not in bound:
+        bound["app"] = browser_app
+    return bound
+
+
+def _source_pid(item: dict[str, Any]) -> Optional[int]:
+    for key in ("pid", "processId", "processID"):
+        value = item.get(key)
+        if isinstance(value, int) and not isinstance(value, bool):
+            return value
+    return None
+
+
+def pick_source_for_page(sources: list[dict[str, Any]], source_match: dict[str, Any], page_title: str,
+                         *, stage_host: Optional[Any] = None) -> dict[str, Any]:
+    sources_expose_app = any(isinstance(item.get("app"), str) and item.get("app") for item in sources)
+    effective_match = stage_source_match(source_match, stage_host) if sources_expose_app else dict(source_match)
+    if sys.platform != "win32":
+        return pick_source(sources, source_match_for_page(effective_match, page_title))
+    base_match = {k: v for k, v in effective_match.items() if k not in ("title", "exactTitle")}
+    browser_app = getattr(stage_host, "browser_app", "") if stage_host is not None else ""
+    if isinstance(browser_app, str) and browser_app and "app" in source_match:
+        if not _app_names_match(browser_app, str(source_match["app"])):
+            require(False, "sourceMatchCount", count=0)
+    selected = [item for item in sources if matches_source(item, base_match) and native_title_matches(_source_title(item), page_title)]
+    if stage_host is not None:
+        proc = getattr(stage_host, "process", None)
+        pid = getattr(proc, "pid", None)
+        if isinstance(pid, int) and any(_source_pid(item) is not None for item in sources):
+            # Strictly enforce process ownership whenever native sources expose PIDs, even for a single candidate.
+            selected = [item for item in selected if _source_pid(item) == pid]
+    require(len(selected) == 1, "sourceMatchCount", count=len(selected))
+    require(selected[0].get("kind") == "window", "sourceWindowOnly")
+    width, height = _source_dimensions(selected[0])
+    require(width > 0 and height > 0, "sourceDimensions")
+    return _normalize_selected_source(selected[0])
 
 
 def actual_page_title(browser_state: dict[str, Any], source_match: dict[str, Any]) -> str:
@@ -488,6 +626,7 @@ def recorded_auto_zoom_overlaps(existing: dict[str, Any], desired_zooms: list[di
 def make_scratch_directory(configured_parent: Optional[str]) -> Path:
     parent = Path(configured_parent).expanduser() if configured_parent else None
     if parent is not None:
+        parent = require_outside_project(parent, "browser.scratchDir")
         parent.mkdir(parents=True, exist_ok=True)
     return Path(tempfile.mkdtemp(prefix="oil-studio-playbook-", dir=str(parent) if parent else None))
 
@@ -510,6 +649,8 @@ def ocr_text(frame: dict[str, Any], visible_top: float = 0) -> str:
         return value
     if not isinstance(value, list):
         return ""
+    frame_height = frame.get("height")
+    has_frame_height = isinstance(frame_height, (int, float)) and not isinstance(frame_height, bool) and frame_height > 0
     parts = []
     for item in value:
         if isinstance(item, str):
@@ -517,18 +658,57 @@ def ocr_text(frame: dict[str, Any], visible_top: float = 0) -> str:
         elif isinstance(item, dict):
             text = item.get("text") or item.get("value")
             top, height = item.get("y"), item.get("height")
-            if isinstance(top, (int, float)) and isinstance(height, (int, float)) and top + height / 2 < visible_top:
-                continue
+            if isinstance(top, (int, float)) and isinstance(height, (int, float)):
+                if item.get("pixelCoordinates") is True and has_frame_height:
+                    top = float(top) / float(frame_height)
+                    height = float(height) / float(frame_height)
+                if top + height / 2 < visible_top:
+                    continue
             if isinstance(text, str):
                 parts.append(text)
     return " ".join(parts)
 
 
-def open_bridge(host: str, scratch: Path, *, stage_host: Optional[StageWindowHost] = None, space: Any = None,
+def _stage_cdp_url(stage_host: Optional[Any]) -> Optional[str]:
+    if stage_host is None:
+        return None
+    url = getattr(stage_host, "cdp_url", None)
+    return url if isinstance(url, str) and url else None
+
+
+def _is_screenshot_unsupported_error(detail: str) -> bool:
+    lowered = detail.casefold()
+    indicators = (
+        "unknown_command",
+        "unsupported_command",
+        "no_such_command",
+        "unknown command",
+        "unknown subcommand",
+        "unrecognized command",
+        "unrecognized subcommand",
+        "unrecognized argument",
+        "invalid subcommand",
+        "unsupported subcommand",
+        "not implemented",
+        "unexpected argument 'screenshot'",
+        'unexpected argument "screenshot"',
+        '"code": "usage"',
+        '"code":"usage"',
+    )
+    return any(token in lowered for token in indicators)
+
+
+def open_bridge(host: str, scratch: Path, *, stage_host: Optional[Any] = None, space: Any = None,
     page_ref: str = "p1", cdp_url: Optional[str] = None, first_url: Optional[str] = None) -> BrowserBridge:
-    bridge = BrowserBridge.start("stage" if host == "stage-window" else host, scratch / "bridge", space=space,
-        page=page_ref, stage_url=stage_host.base_url if stage_host else None,
-        stage_token=stage_host.token if stage_host else None, cdp_url=cdp_url, first_url=first_url)
+    stage_cdp = _stage_cdp_url(stage_host)
+    if host == "stage-window" and stage_cdp:
+        bridge = BrowserBridge.start("cdp", scratch / "bridge", space=space,
+            page=page_ref, stage_url=None, stage_token=None, cdp_url=stage_cdp, first_url=first_url,
+            stage_managed=True)
+    else:
+        bridge = BrowserBridge.start("stage" if host == "stage-window" else host, scratch / "bridge", space=space,
+            page=page_ref, stage_url=stage_host.base_url if stage_host else None,
+            stage_token=stage_host.token if stage_host else None, cdp_url=cdp_url, first_url=first_url)
     activate_bridge(bridge)
     return bridge
 
@@ -592,26 +772,39 @@ def main() -> int:
         parser.error("--rehearse cannot be combined with --dry-run, --preflight-only, or --export")
     recording_cli = bind_cli(args.cli, run_cli)
     report: dict[str, Any] = {"ok": False, "playbook": str(args.playbook), "phases": []}
-    stage_host: Optional[StageWindowHost] = None
+    stage_host: Optional[StageWindowHost | WindowsStageHost] = None
     bridge: Optional[BrowserBridge] = None
     local_server: Optional[LocalAssetServer] = None
     report_path_valid = False
     previous_sigterm = None
     try:
-        if threading.current_thread() is threading.main_thread():
-            previous_sigterm = signal.getsignal(signal.SIGTERM)
-            signal.signal(signal.SIGTERM, lambda signum, frame: (_ for _ in ()).throw(KeyboardInterrupt(message("interrupted"))))
+        if threading.current_thread() is threading.main_thread() and hasattr(signal, "SIGTERM"):
+            try:
+                previous_sigterm = signal.getsignal(signal.SIGTERM)
+                signal.signal(signal.SIGTERM, lambda signum, frame: (_ for _ in ()).throw(KeyboardInterrupt(message("interrupted"))))
+            except (OSError, ValueError):
+                previous_sigterm = None
         validate_report_path(args.out_report)
         report_path_valid = True
         if args.inspect:
             require(args.inspect.startswith(("http://", "https://")), "inspectURL")
             require(shutil.which("node") is not None, "nodeUnavailable")
             with tempfile.TemporaryDirectory(prefix="oil-studio-inspect-") as scratch:
-                stage_host = StageWindowHost.start(args.inspect, Path(scratch) / "stage-host")
-                bridge = open_bridge("stage-window", Path(scratch), stage_host=stage_host)
-                result = inspect_page()
-                write_report(args.out_report, result)
-                print(json.dumps(result, ensure_ascii=False, indent=2))
+                try:
+                    stage_host = start_stage_host(args.inspect, Path(scratch) / "stage-host")
+                    bridge = open_bridge("stage-window", Path(scratch), stage_host=stage_host, first_url=args.inspect)
+                    result = inspect_page()
+                    write_report(args.out_report, result)
+                    print(json.dumps(result, ensure_ascii=False, indent=2))
+                finally:
+                    try:
+                        if bridge is not None:
+                            bridge.close()
+                            bridge = None
+                    finally:
+                        if stage_host is not None:
+                            stage_host.close()
+                            stage_host = None
             return 0
         book = load_playbook(args.playbook.expanduser())
         report["beats"] = len(book["beats"])
@@ -623,8 +816,9 @@ def main() -> int:
             print(json.dumps(report, ensure_ascii=False, indent=2))
             return 0
         if args.rehearse:
-            require(shutil.which("node") is not None, "nodeUnavailable")
             rehearse_browser = book.get("browser") or {}
+            rehearse_host = "cdp" if (rehearse_browser.get("host") == "cdp" or rehearse_browser.get("cdpURL")) else "stage-window"
+            require(shutil.which("node") is not None, "nodeUnavailable")
             if rehearse_browser.get("localServer"):
                 ls_cfg = rehearse_browser["localServer"]
                 local_server = LocalAssetServer(Path(ls_cfg["root"]), ls_cfg.get("mount", "/demo"))
@@ -632,33 +826,64 @@ def main() -> int:
                 resolve_local_server_urls(book, base_url)
                 report["localServer"] = {"baseUrl": base_url}
             first_url = book["beats"][0]["actions"][0]["url"]
+            rehearse_page = rehearse_browser.get("page", "p1")
             with tempfile.TemporaryDirectory(prefix="oil-studio-rehearse-") as scratch:
-                stage_host = StageWindowHost.start(first_url, Path(scratch) / "stage-host")
-                bridge = open_bridge("stage-window", Path(scratch), stage_host=stage_host)
-                wait_for_render_stability()
-                if rehearse_browser.get("setupScript"):
-                    run_isolated_script(None, rehearse_browser["setupScript"])
-                source = {"width": 1920, "height": 1080}
-                report["rehearsal"] = []
-                for beat_index, beat in enumerate(book["beats"]):
-                    result = {"id": beat["id"], "actions": [], "ok": False}
-                    report["rehearsal"].append(result)
-                    inject_hud(None, beat.get("hud"))
-                    if beat.get("zoom", {}).get("selector"):
-                        result["currentStep"] = "zoom"
-                        result["zoomPoint"] = selector_point(None, beat["zoom"]["selector"], source, scroll=False)
-                    result.pop("currentStep", None)
-                    for index, action in enumerate(beat.get("actions", [])):
-                        result["currentAction"] = index
-                        run_action(args.cli, None, source, beat, index, action,
-                            beat_index == 0 and index == 0, lambda *args, **kwargs: {})
-                        result["actions"].append({"index": index, "action": action.get("action", action.get("type")), "ok": True})
-                    result.pop("currentAction", None)
-                    inject_hud(None, None)
-                    result["ok"] = True
-                report.update({"ok": True, "rehearsed": True})
-                write_report(args.out_report, report)
-                print(json.dumps(report, ensure_ascii=False, indent=2))
+                try:
+                    if rehearse_host == "stage-window":
+                        stage_host = start_stage_host(first_url, Path(scratch) / "stage-host", preferred_app=book["source"].get("app"))
+                    bridge = open_bridge(
+                        rehearse_host,
+                        Path(scratch),
+                        stage_host=stage_host,
+                        page_ref=rehearse_page,
+                        cdp_url=rehearse_browser.get("cdpURL"),
+                        first_url=first_url,
+                    )
+                    if rehearse_host == "cdp":
+                        if not comparable_urls_match(browser_call(None, "return await page.url();", page_ref=rehearse_page), first_url):
+                            browser_call(None, f'await page.goto({json.dumps(first_url)}); await page.waitForLoadState("domcontentloaded"); return true;',
+                                timeout=120, page_ref=rehearse_page)
+                    wait_for_render_stability()
+                    if rehearse_browser.get("setupScript"):
+                        run_isolated_script(None, rehearse_browser["setupScript"], page_ref=rehearse_page)
+                    rehearse_tabs = rehearse_browser.get("tabs", [])
+                    for tab in rehearse_tabs:
+                        open_tab(tab["id"], tab["url"])
+                        if tab.get("setupScript"):
+                            switch_tab(tab["id"])
+                            run_isolated_script(None, tab["setupScript"], page_ref=rehearse_page)
+                    if rehearse_tabs:
+                        switch_tab("main")
+                    source = {"width": 1920, "height": 1080}
+                    report["rehearsal"] = []
+                    for beat_index, beat in enumerate(book["beats"]):
+                        result = {"id": beat["id"], "actions": [], "ok": False}
+                        report["rehearsal"].append(result)
+                        inject_hud(None, beat.get("hud"))
+                        if beat.get("zoom", {}).get("selector"):
+                            result["currentStep"] = "zoom"
+                            result["zoomPoint"] = selector_point(None, beat["zoom"]["selector"], source, scroll=False)
+                        result.pop("currentStep", None)
+                        for index, action in enumerate(beat.get("actions", [])):
+                            result["currentAction"] = index
+                            run_action(args.cli, None, source, beat, index, action,
+                                beat_index == 0 and index == 0, lambda *args, **kwargs: {})
+                            result["actions"].append({"index": index, "action": action.get("action", action.get("type")), "ok": True})
+                        result.pop("currentAction", None)
+                        inject_hud(None, None)
+                        result["ok"] = True
+                    report.update({"ok": True, "rehearsed": True})
+                    write_report(args.out_report, report)
+                    print(json.dumps(report, ensure_ascii=False, indent=2))
+                finally:
+                    try:
+                        if bridge is not None:
+                            bridge.close()
+                            bridge = None
+                    finally:
+                        if stage_host is not None:
+                            stage_host.close()
+                            stage_host = None
             return 0
         require(shutil.which(args.cli) is not None, "cliNotFound", command=args.cli)
         browser_cfg = book.get("browser") or {}
@@ -682,14 +907,17 @@ def main() -> int:
         page_ref = browser_cfg.get("page", "p1")
         scratch = make_scratch_directory(browser_cfg.get("scratchDir"))
         if host == "stage-window":
-            stage_host = StageWindowHost.start(first_url, scratch / "stage-host")
+            stage_host = start_stage_host(first_url, scratch / "stage-host", preferred_app=book["source"].get("app"))
         bridge = open_bridge(host, scratch, stage_host=stage_host, space=space, page_ref=page_ref,
             cdp_url=browser_cfg.get("cdpURL"), first_url=first_url)
+        stage_cdp_url = _stage_cdp_url(stage_host)
         if host != "stage-window":
             # A tab already at the opening address (for example one the user signed in to) is not reloaded.
             if not comparable_urls_match(browser_call(space, "return await page.url();", page_ref=page_ref), first_url):
                 browser_call(space, f'await page.goto({json.dumps(first_url)}); await page.waitForLoadState("domcontentloaded"); return true;',
                     timeout=120, page_ref=page_ref)
+        elif stage_cdp_url:
+            browser_call(space, "await page.waitForLoadState(); return true;", timeout=60, page_ref=page_ref)
         if browser_cfg.get("setupScript"):
             run_isolated_script(space, browser_cfg["setupScript"], page_ref=page_ref)
         browser_state = browser_call(space, '''const metrics = await page.evaluate(() => ({ innerWidth, innerHeight, outerWidth, outerHeight }));
@@ -720,9 +948,20 @@ return { pageTitle: await page.title(), pageUrl: await page.url(), pageLabel: pa
             "activeTab": browser_state.get("activeTabMatchesPage", False), "tabs": [tab["id"] for tab in tabs_cfg]}
         report["phases"].append("browserPrepared")
 
-        source_match = source_match_for_page(book["source"], page_title)
-        source = pick_source(run_cli(args.cli, "record", "sources").get("sources", []), source_match)
-        require(source.get("title") == page_title and browser_state.get("activeTabMatchesPage"), "nativeTitleMismatch")
+        if stage_host is not None and sys.platform == "win32":
+            # Allow a brief window for the native Windows --app title to finish syncing with document.title.
+            deadline = time.monotonic() + 3.0
+            while True:
+                try:
+                    source = pick_source_for_page(run_cli(args.cli, "record", "sources").get("sources", []), book["source"], page_title, stage_host=stage_host)
+                    break
+                except PlaybookError:
+                    if time.monotonic() >= deadline:
+                        raise
+                    time.sleep(0.2)
+        else:
+            source = pick_source_for_page(run_cli(args.cli, "record", "sources").get("sources", []), book["source"], page_title, stage_host=stage_host)
+        require(native_title_matches(source.get("title"), page_title) and browser_state.get("activeTabMatchesPage"), "nativeTitleMismatch")
         report["source"] = {key: source.get(key) for key in ("id", "app", "title", "width", "height")}
         source_match = recording_source_match(source)
         report["phases"].append("nativeWindowTitleMatched")
@@ -742,10 +981,18 @@ return { pageTitle: await page.title(), pageUrl: await page.url(), pageLabel: pa
         if needs_snapshot:
             # A window snapshot, not a short take: no project is created and the editor keeps what it shows.
             preflight_frame = scratch / f"preflight-{uuid.uuid4().hex}.png"
-            snapshot = run_cli(args.cli, "record", "screenshot", "--source", source["id"], "--text", "--out", str(preflight_frame))
+            try:
+                snapshot = run_cli(args.cli, "record", "screenshot", "--source", source["id"], "--text", "--out", str(preflight_frame))
+            except PlaybookError as exc:
+                if _is_screenshot_unsupported_error(str(exc)):
+                    if run_preflight:
+                        fail("preflightScreenshotUnavailable")
+                    snapshot = None
+                else:
+                    raise
 
         visible_top = 0.0
-        if stage_host is not None:
+        if stage_host is not None and not stage_cdp_url:
             style = settings.setdefault("style", {})
             require(isinstance(style, dict), "stageStyleObject")
             style["cropNormalized"] = {"x": 0, "y": 0, "width": 1, "height": 1}
@@ -753,6 +1000,21 @@ return { pageTitle: await page.title(), pageUrl: await page.url(), pageLabel: pa
             report["stageWindow"] = {"borderless": True, "contentSize": {"width": 1920, "height": 1080},
                 "nonActivating": True, "systemMouse": False, "chrome": False}
             report["browserChromeCrop"] = style["cropNormalized"]
+        elif stage_host is not None and stage_cdp_url:
+            style = settings.setdefault("style", {})
+            require(isinstance(style, dict), "stageStyleObject")
+            chrome_y, crop_meta = compute_browser_chrome_crop(
+                browser_cfg, browser_state["metrics"], snapshot=snapshot, page_url=browser_state.get("pageUrl") or first_url)
+            if chrome_y is not None:
+                style["cropNormalized"] = {"x": 0, "y": chrome_y, "width": 1, "height": 1 - chrome_y}
+                visible_top = chrome_y
+            else:
+                style["cropNormalized"] = {"x": 0, "y": 0, "width": 1, "height": 1}
+            style.setdefault("screenRadius", 12)
+            stage_size = getattr(stage_host, "window_size", WindowsStageHost.DEFAULT_WINDOW_SIZE)
+            report["stageWindow"] = {"borderless": False, "contentSize": {"width": stage_size[0], "height": stage_size[1]},
+                "nonActivating": False, "systemMouse": False, "chrome": "app", "cdpURL": stage_cdp_url}
+            report["browserChromeCrop"] = {**style["cropNormalized"], **crop_meta}
         else:
             chrome_y, crop_meta = compute_browser_chrome_crop(
                 browser_cfg, browser_state["metrics"], snapshot=snapshot, page_url=browser_state.get("pageUrl") or first_url)
@@ -796,6 +1058,8 @@ return { pageTitle: await page.title(), pageUrl: await page.url(), pageLabel: pa
                 start_args.append("--no-click-ripple")
         started = run_cli(args.cli, *start_args)
         recording = True
+        started_take_id = started.get("takeID") or started.get("takeId")
+        started_source_id = source.get("id")
         if isinstance(started.get("plan"), dict):
             report["planProjection"] = started["plan"]
         recorded_status = lambda: active_recording_status(recording_cli)
@@ -860,7 +1124,18 @@ return { pageTitle: await page.title(), pageUrl: await page.url(), pageLabel: pa
             inject_hud(space, None, page_ref)
         if attach is not None and "durationMs" in attach:
             wait_until_recorded_ms(attach["durationMs"], recorded_status)
-        stop = run_cli(args.cli, "record", "stop")
+        pre_stop_status = active_recording_status(recording_cli)
+        pre_stop_take_id = pre_stop_status.get("takeID") or pre_stop_status.get("takeId")
+        pre_stop_source = pre_stop_status.get("source")
+        pre_stop_source_id = pre_stop_source.get("id") if isinstance(pre_stop_source, dict) else (pre_stop_source if isinstance(pre_stop_source, str) else None)
+        if isinstance(started_take_id, str) and started_take_id and isinstance(pre_stop_take_id, str) and pre_stop_take_id:
+            require(pre_stop_take_id == started_take_id, "recordingStoppedUnexpectedly", stopped_by="other-agent")
+        elif not (isinstance(started_take_id, str) and started_take_id) and isinstance(started_source_id, str) and started_source_id and isinstance(pre_stop_source_id, str) and pre_stop_source_id:
+            require(pre_stop_source_id == started_source_id, "recordingSourceChanged")
+        stop_args = ["record", "stop"]
+        if isinstance(started_take_id, str) and started_take_id and cli_supports_option(args.cli, ["record", "stop"], "take-id"):
+            stop_args += ["--take-id", started_take_id]
+        stop = run_cli(args.cli, *stop_args)
         recording = False
         require(stop.get("stoppedBy") == "agent", "recordingStoppedUnexpectedly",
             stopped_by=stop.get("stoppedBy", "unknown"))
@@ -959,7 +1234,9 @@ return { pageTitle: await page.title(), pageUrl: await page.url(), pageLabel: pa
                     report["export"] = {"skipped": True, "reason": message("exportPendingReason")}
                 else:
                     export_path = str(args.export.expanduser())
-                    report["export"] = run_cli(args.cli, "export", project, "--out", export_path, "--subtitles", "burn" if subtitles_enabled else "none", "--overwrite", timeout=3600)
+                    # Never pass --overwrite unconditionally: protect both concurrent MP4 creation
+                    # and any existing sibling .srt file from being clobbered.
+                    report["export"] = run_cli(args.cli, "export", project, "--out", export_path, "--subtitles", "burn" if subtitles_enabled else "none", timeout=3600)
         keep_label = browser_state.get("pageLabel")
         browser_call(space, f'await page.evaluate(() => document.querySelector("[data-oilstudio-playbook-hud]")?.remove()); await task.finish({{ keep: [{json.dumps(keep_label)}] }}); return true;', page_ref=page_ref)
         report["ok"] = True
@@ -971,8 +1248,56 @@ return { pageTitle: await page.title(), pageUrl: await page.url(), pageLabel: pa
         report["error"] = message("interrupted") if isinstance(exc, KeyboardInterrupt) else error_text(exc)
         if "recording" in locals() and recording:
             try:
-                run_cli(args.cli, "record", "stop", "--discard", timeout=180)
-                report["recordingDiscarded"] = True
+                can_discard = True
+                skip_reason = None
+                status_interrupted = False
+                try:
+                    current_status = run_cli(args.cli, "record", "status", timeout=30)
+                except KeyboardInterrupt:
+                    current_status = None
+                    status_interrupted = True
+                except Exception:
+                    current_status = None
+                has_host_take_guard = (
+                    "started_take_id" in locals()
+                    and isinstance(started_take_id, str)
+                    and bool(started_take_id)
+                    and cli_supports_option(args.cli, ["record", "stop"], "take-id")
+                )
+                if current_status is None and not status_interrupted and not has_host_take_guard:
+                    can_discard = False
+                    skip_reason = "statusUnavailable"
+                if isinstance(current_status, dict):
+                    state = current_status.get("state")
+                    started_by = current_status.get("startedBy")
+                    active_take_id = current_status.get("takeID") or current_status.get("takeId")
+                    active_source = current_status.get("source")
+                    active_source_id = active_source.get("id") if isinstance(active_source, dict) else (active_source if isinstance(active_source, str) else None)
+                    if state not in ("recording", "paused"):
+                        can_discard = False
+                        skip_reason = f"state={state}"
+                    elif started_by not in (None, "agent"):
+                        can_discard = False
+                        skip_reason = f"startedBy={started_by}"
+                    elif "started_take_id" in locals() and isinstance(started_take_id, str) and started_take_id \
+                            and isinstance(active_take_id, str) and active_take_id and active_take_id != started_take_id:
+                        can_discard = False
+                        skip_reason = "takeIdentityChanged"
+                    elif not ("started_take_id" in locals() and isinstance(started_take_id, str) and started_take_id) \
+                            and "started_source_id" in locals() and isinstance(started_source_id, str) and started_source_id \
+                            and isinstance(active_source_id, str) and active_source_id and active_source_id != started_source_id:
+                        can_discard = False
+                        skip_reason = "sourceIdentityChanged"
+                if can_discard:
+                    discard_args = ["record", "stop", "--discard"]
+                    if "started_take_id" in locals() and isinstance(started_take_id, str) and started_take_id \
+                            and cli_supports_option(args.cli, ["record", "stop"], "take-id"):
+                        discard_args += ["--take-id", started_take_id]
+                    run_cli(args.cli, *discard_args, timeout=180)
+                    report["recordingDiscarded"] = True
+                else:
+                    report["recordingDiscarded"] = False
+                    report["discardSkippedReason"] = skip_reason
             except Exception as stop_error:  # Preserve the primary failure; a partial take may need app inspection.
                 report["stopError"] = error_text(stop_error)
         if "space" in locals():
@@ -998,8 +1323,11 @@ return { pageTitle: await page.title(), pageUrl: await page.url(), pageLabel: pa
                 if local_server is not None:
                     local_server.close()
         finally:
-            if previous_sigterm is not None:
-                signal.signal(signal.SIGTERM, previous_sigterm)
+            if previous_sigterm is not None and hasattr(signal, "SIGTERM"):
+                try:
+                    signal.signal(signal.SIGTERM, previous_sigterm)
+                except (OSError, ValueError):
+                    pass
 
 
 def validate_report_path(path: Optional[Path]) -> None:

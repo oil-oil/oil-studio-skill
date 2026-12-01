@@ -9,6 +9,7 @@ sys.dont_write_bytecode = True
 import argparse
 from concurrent.futures import Future, ThreadPoolExecutor
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -37,7 +38,16 @@ def run_playbook_subprocess(playbook_file: Path, report_file: Path, cli: str) ->
     script = Path(__file__).with_name("record_playbook.py")
     cmd = [sys.executable, "-B", str(script), "--playbook", str(playbook_file),
            "--out-report", str(report_file), "--cli", cli]
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
+    child_env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+    proc = subprocess.run(
+        cmd,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        env=child_env,
+        timeout=1800,
+    )
     if report_file.exists():
         report = json.loads(report_file.read_text(encoding="utf-8"))
     else:
@@ -83,6 +93,22 @@ def export_shot(
         return runner(cli, *args, timeout=1800)
 
 
+def _has_pending_proposals(playbook_report: dict[str, Any]) -> bool:
+    for key in (
+        "settings",
+        "settingsSubmission",
+        "idleSubmission",
+        "idleRefinement",
+        "planSubmission",
+        "subtitleSubmission",
+        "chapterSubmission",
+    ):
+        value = playbook_report.get(key)
+        if isinstance(value, dict) and value.get("autoApplied") is False:
+            return True
+    return False
+
+
 def post_process_shot(
     shot_id: str,
     project_path: Path,
@@ -103,6 +129,7 @@ def post_process_shot(
 ) -> dict[str, Any]:
     started = time.monotonic()
     max_zoom = resolved_max_zoom(shot, defaults)
+    pending_approval = _has_pending_proposals(playbook_report)
 
     audit_result = audit_project.audit_project_metadata(
         project_path,
@@ -129,28 +156,35 @@ def post_process_shot(
 
     export_result: Optional[dict[str, Any]] = None
     if resolved_export_out is not None and not is_attach:
-        export_cfg = deep_merge(defaults.get("export") or {}, shot.get("export") or {})
-        export_result = export_shot(
-            project_path,
-            resolved_export_out,
-            export_cfg,
-            cli=cli,
-            semaphore=export_semaphore,
-            overwrite=overwrite,
-            runner=cli_runner,
-        )
+        if pending_approval:
+            export_result = {
+                "skipped": True,
+                "reason": "Pending proposal approval in Oil Studio; approve changes before exporting.",
+            }
+        else:
+            export_cfg = deep_merge(defaults.get("export") or {}, shot.get("export") or {})
+            export_result = export_shot(
+                project_path,
+                resolved_export_out,
+                export_cfg,
+                cli=cli,
+                semaphore=export_semaphore,
+                overwrite=overwrite,
+                runner=cli_runner,
+            )
 
     return {
         "id": shot_id,
         "ok": True,
-        "status": "complete",
+        "status": "pending_approval" if pending_approval else "complete",
+        "pendingApproval": pending_approval,
         "cached": False,
         "fingerprint": fingerprint,
         "project": str(project_path),
         "recordingDurationMs": playbook_report.get("recordingDurationMs"),
         "postProcessSeconds": round(time.monotonic() - started, 2),
         "audit": audit_result,
-        "passed": bool(audit_result.get("passed")),
+        "passed": False if pending_approval else bool(audit_result.get("passed")),
         "transitionStrips": strips,
         "export": export_result,
     }
@@ -175,7 +209,8 @@ def run_batch(
     manifest = load_manifest(manifest_path)
     manifest_dir = manifest_path.expanduser().resolve().parent
     defaults = manifest.get("defaults") or {}
-    cli = cli_override or defaults.get("cli") or "oilstudio"
+    # Never launch an executable selected by an untrusted manifest; only honor the caller's --cli.
+    cli = cli_override or "oilstudio"
     shots = manifest["shots"]
     if only:
         unknown = only - {shot["id"] for shot in shots}

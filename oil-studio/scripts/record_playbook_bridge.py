@@ -42,28 +42,29 @@ class BrowserBridge:
 
     @classmethod
     def start(cls, mode: str, scratch: Path, *, space: Any = None, page: str = "p1", stage_url: Optional[str] = None,
-              stage_token: Optional[str] = None, cdp_url: Optional[str] = None, first_url: Optional[str] = None) -> "BrowserBridge":
+              stage_token: Optional[str] = None, cdp_url: Optional[str] = None, first_url: Optional[str] = None,
+              stage_managed: bool = False) -> "BrowserBridge":
         """`mode` is "stage", "browser" (ego-browser) or "cdp"."""
         scratch.mkdir(parents=True, exist_ok=True)
         listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        listener.bind(("127.0.0.1", 0))
-        listener.listen(1)
-        token = secrets.token_urlsafe(32)
-        config = {"mode": mode, "port": listener.getsockname()[1], "token": token, "space": space, "page": page,
-            "stageURL": stage_url, "cdpURL": cdp_url, "firstURL": first_url,
-            "messages": {key: message(key) for key in BRIDGE_MESSAGES}}
-        source = f"const BRIDGE = {json.dumps(config, ensure_ascii=False)};\n" + BRIDGE_SOURCE.read_text(encoding="utf-8")
-        environment = os.environ.copy()
-        if stage_token is not None:
-            environment["OILSTUDIO_PLAYBOOK_STAGE_TOKEN"] = stage_token
-        runner = ["ego-browser", "nodejs"] if mode == "browser" else ["node", "--input-type=module"]
-        log_path = scratch / f"bridge-{mode}.log"
         process = None
         try:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen(1)
+            token = secrets.token_urlsafe(32)
+            config = {"mode": mode, "port": listener.getsockname()[1], "token": token, "space": space, "page": page,
+                "stageURL": stage_url, "cdpURL": cdp_url, "firstURL": first_url, "stageManaged": stage_managed,
+                "messages": {key: message(key) for key in BRIDGE_MESSAGES}}
+            source = f"const BRIDGE = {json.dumps(config, ensure_ascii=False)};\n" + BRIDGE_SOURCE.read_text(encoding="utf-8")
+            environment = os.environ.copy()
+            if stage_token is not None:
+                environment["OILSTUDIO_PLAYBOOK_STAGE_TOKEN"] = stage_token
+            runner = ["ego-browser", "nodejs"] if mode == "browser" else ["node", "--input-type=module"]
+            log_path = scratch / f"bridge-{mode}.log"
             with log_path.open("wb") as log_file:
                 # The source arrives on stdin so the token never shows up in process arguments.
                 process = subprocess.Popen(runner, stdin=subprocess.PIPE, stdout=log_file, stderr=log_file,
-                    env=environment, start_new_session=True)
+                    env=environment, **_popen_session_kwargs())
             assert process.stdin is not None
             process.stdin.write(source.encode("utf-8"))
             process.stdin.close()
@@ -180,6 +181,17 @@ def activate_bridge_if(expected: BrowserBridge, replacement: Optional[BrowserBri
     return False
 
 
+def _is_windows() -> bool:
+    return os.name == "nt"
+
+
+def _popen_session_kwargs() -> dict[str, Any]:
+    """Detach child processes from the caller's signal/console group on both Windows and POSIX."""
+    if _is_windows():
+        return {"creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200)}
+    return {"start_new_session": True}
+
+
 def _terminate(process: subprocess.Popen[bytes], grace: float = 0) -> None:
     if process.poll() is not None:
         return
@@ -189,12 +201,21 @@ def _terminate(process: subprocess.Popen[bytes], grace: float = 0) -> None:
             return
         except subprocess.TimeoutExpired:
             pass
-    process.terminate()
+    try:
+        process.terminate()
+    except OSError:
+        return
     try:
         process.wait(timeout=5)
     except subprocess.TimeoutExpired:
-        process.kill()
-        process.wait(timeout=5)
+        try:
+            process.kill()
+        except OSError:
+            return
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
 
 
 def _tail(path: Path) -> str:

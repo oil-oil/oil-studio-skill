@@ -108,7 +108,7 @@ def tile_frames_horizontally(frame_paths: list[Path], out_path: Path, labels: Op
         filt = f"{scale_chain};{stack_in}hstack=inputs={len(frame_paths)}[out]"
         proc = subprocess.run(
             [ffmpeg, "-y", "-v", "error", *inputs, "-filter_complex", filt, "-map", "[out]", str(out_path)],
-            capture_output=True, text=True, timeout=60,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
         )
         return proc.returncode == 0 and out_path.exists()
     return False

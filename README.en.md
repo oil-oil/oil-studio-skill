@@ -37,13 +37,13 @@ Proofread this project’s captions, translate them into English, and export an 
 
 1. The agent reads the project’s transcript, audio, and frames through the `oilstudio` command-line tool. It never reads or writes project files directly.
 2. It writes the cuts, caption edits, and zooms as a **proposal**, which Oil Studio validates before accepting.
-3. Review and apply editing and zoom proposals in the app. Caption corrections and chapters apply immediately. Every applied change can be undone with ⌘Z.
+3. Review and apply editing and zoom proposals in the app. Caption corrections and chapters apply immediately. Every applied change can be undone with ⌘Z (Ctrl+Z on Windows).
 
 ## Get started
 
-**Requirements:** a Mac with Apple silicon running macOS 15 or later, and Oil Studio ([website](https://studio.oiloil.org/en/) · [download](https://download.oiloil.org/studio/OilStudio.dmg) · `brew install --cask oil-oil/tap/oil-studio`) at or above `metadata.minAppVersion` in [SKILL.en.md](oil-studio/en/SKILL.en.md).
+**Requirements:** macOS (Apple silicon, macOS 15 or later) or Windows (Windows 10/11), and Oil Studio ([website](https://studio.oiloil.org/en/) · [macOS download](https://download.oiloil.org/studio/OilStudio.dmg) · `brew install --cask oil-oil/tap/oil-studio`) at or above `metadata.minAppVersion` in [SKILL.en.md](oil-studio/en/SKILL.en.md).
 
-**Recommended: install from the app.** In Oil Studio, open Settings › AI Agent and click Install. The app installs the Skill and the `oilstudio` command-line tool, and keeps both up to date with the app.
+**Recommended: install from the app (macOS website edition & Windows).** In Oil Studio, open Settings › AI Agent and click Install. The app installs the Skill and the `oilstudio` command-line tool (on Windows, to `%USERPROFILE%\.local\bin\oilstudio.exe`), and keeps both up to date with the app.
 
 **Mac App Store edition:** run `curl -fsSL https://studio.oiloil.org/agent/install.sh | sh`. It installs the command-line tool and Skill that match your Oil Studio version. Run it again after Oil Studio updates. See [studio.oiloil.org/en/agent](https://studio.oiloil.org/en/agent/).
 
@@ -72,9 +72,9 @@ Run `git pull --ff-only` in the cloned folder to update. The `oilstudio` command
 <details>
 <summary>Optional dependencies: web playbooks, batch auditing, and filler-word checks</summary>
 
-- Python 3: filler-word coverage check, web playbooks (`record_playbook.py`), multi-shot pipelines (`batch_record.py`), and layered auditing (`audit_project.py`).
-- Node.js (22+ for `cdp` host): web playbook browser bridge.
-- Xcode Command Line Tools (`swiftc`): default `stage-window` host for public web playbooks.
+- Python 3 (`python3` on macOS, `py -3` on Windows): filler-word coverage check, web playbooks (`record_playbook.py`), multi-shot pipelines (`batch_record.py`), and layered auditing (`audit_project.py`).
+- Node.js (22+ for `cdp` host and Windows managed stage windows): web playbook browser bridge.
+- Default `stage-window` host: Xcode Command Line Tools (`swiftc`) on macOS, or Microsoft Edge / Google Chrome on Windows (launched as a managed `--app` CDP window).
 - Pillow or `ffmpeg` (optional): tiles transition contact strips in `audit_project.py` (falls back to individual PNG frames when absent).
 
 Editing, captions, presets, auditing, and export via `oilstudio` work without them. See [Web playbooks](oil-studio/en/references/recording.md#web-playbooks).
@@ -86,7 +86,7 @@ Editing, captions, presets, auditing, and export via `oilstudio` work without th
 - The agent works with projects only through `oilstudio`. Projects from other recording apps are imported read-only; the originals are never changed.
 - On-device transcription doesn’t upload audio. If you choose Alibaba Cloud Bailian, the project’s audio is uploaded to the region you select.
 - API keys are set only in the app. The Skill never receives, stores, or displays them.
-- Recording needs your permission in both macOS and Oil Studio; the agent can’t grant it for you.
+- Recording needs your permission (macOS Screen Recording / Accessibility, or the in-app Agent recording consent prompt on Windows); the agent can’t grant it for you.
 
 For more detail, see [Data, permissions, and boundaries](oil-studio/README.md#数据权限与边界) (in Chinese).
 

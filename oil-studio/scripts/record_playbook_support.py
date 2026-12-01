@@ -212,7 +212,14 @@ def resolve_local_server_urls(book: dict[str, Any], base_url: str) -> None:
 def cli_supports_option(cli: str, command_parts: list[str], option_name: str) -> bool:
     """Best-effort capability probe via `<cli> <command> --help` without failing on older CLIs."""
     try:
-        result = subprocess.run([cli, *command_parts, "--help"], capture_output=True, text=True, timeout=10)
+        result = subprocess.run(
+            [cli, *command_parts, "--help"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=10,
+        )
         if result.returncode != 0:
             return False
         payload = parse_cli_json_output(result.stdout) or {}
@@ -224,7 +231,14 @@ def cli_supports_option(cli: str, command_parts: list[str], option_name: str) ->
 
 def cli_supports_command(cli: str, command_name: str) -> bool:
     try:
-        result = subprocess.run([cli, *command_name.split(), "--help"], capture_output=True, text=True, timeout=10)
+        result = subprocess.run(
+            [cli, *command_name.split(), "--help"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=10,
+        )
         if result.returncode != 0:
             return False
         payload = parse_cli_json_output(result.stdout) or {}

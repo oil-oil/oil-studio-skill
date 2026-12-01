@@ -16,7 +16,7 @@ def run_plan_validate(binary, plan_path, project_path=None):
         base_cmd.extend(["--project", str(project_path)])
 
     def invoke(cmd):
-        proc = subprocess.run(cmd, capture_output=True, text=True)
+        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
         lines = [line for line in proc.stdout.splitlines() if line.strip()]
         try:
             if not lines:

@@ -8,7 +8,7 @@
 
 Let Claude Code, Codex, and other agents record and edit screen recordings with [Oil Studio](https://studio.oiloil.org/en/): cut retakes, slips, and pauses, proofread captions, add chapters, synthesize AI narration, and export the finished video. The agent listens, looks, and decides; Oil Studio does the editing. Editing proposals await review, while caption corrections and chapters apply immediately and can be undone.
 
-> **中文简介：** 让 Claude Code、Codex 等 AI Agent 调用 macOS 原生录屏与剪辑工具 [Oil Studio](https://studio.oiloil.org) 自动录制应用演示、按文字稿精剪重说与口误、收紧停顿、校对并翻译字幕、生成章节与 AI 配音，并导出 60 fps 成片。详见下方[简体中文说明](#简体中文)。
+> **中文简介：** 让 Claude Code、Codex 等 AI Agent 调用 macOS 与 Windows 跨平台录屏与剪辑工具 [Oil Studio](https://studio.oiloil.org) 自动录制应用演示、按文字稿精剪重说与口误、收紧停顿、校对并翻译字幕、生成章节与 AI 配音，并导出 60 fps 成片。详见下方[简体中文说明](#简体中文)。
 
 ## Try it
 
@@ -39,13 +39,13 @@ Proofread this project’s captions, translate them into English, and export an 
 
 1. The agent reads the project’s transcript, audio, and frames through the `oilstudio` command-line tool. It never reads or writes project files directly.
 2. It writes the cuts, caption edits, and zooms as a **proposal**, which Oil Studio validates before accepting.
-3. Review and apply editing and zoom proposals in the app. Caption corrections and chapters apply immediately. Every applied change can be undone with ⌘Z.
+3. Review and apply editing and zoom proposals in the app. Caption corrections and chapters apply immediately. Every applied change can be undone with ⌘Z (Ctrl+Z on Windows).
 
 ## Get started
 
-**Requirements:** a Mac with Apple silicon running macOS 15 or later, and Oil Studio ([website](https://studio.oiloil.org/en/) · [download](https://download.oiloil.org/studio/OilStudio.dmg) · `brew install --cask oil-oil/tap/oil-studio`) at or above `metadata.minAppVersion` in [SKILL.en.md](oil-studio/en/SKILL.en.md).
+**Requirements:** macOS (Apple silicon, macOS 15 or later) or Windows (Windows 10/11), and Oil Studio ([website](https://studio.oiloil.org/en/) · [macOS download](https://download.oiloil.org/studio/OilStudio.dmg) · `brew install --cask oil-oil/tap/oil-studio`) at or above `metadata.minAppVersion` in [SKILL.en.md](oil-studio/en/SKILL.en.md).
 
-**Recommended: install from the app.** In Oil Studio, open Settings › AI Agent and click Install. The app installs the Skill and the `oilstudio` command-line tool, and keeps both up to date with the app.
+**Recommended: install from the app (macOS website edition & Windows).** In Oil Studio, open Settings › AI Agent and click Install. The app installs the Skill and the `oilstudio` command-line tool (on Windows, to `%USERPROFILE%\.local\bin\oilstudio.exe`), and keeps both up to date with the app.
 
 **Mac App Store edition:** run `curl -fsSL https://studio.oiloil.org/agent/install.sh | sh`. It installs the command-line tool and Skill that match your Oil Studio version. Run it again after Oil Studio updates. See [studio.oiloil.org/en/agent](https://studio.oiloil.org/en/agent/).
 
@@ -74,9 +74,9 @@ Run `git pull --ff-only` in the cloned folder to update. The `oilstudio` command
 <details>
 <summary>Optional dependencies: web playbooks, batch auditing, and filler-word checks</summary>
 
-- Python 3: filler-word coverage check, web playbooks (`record_playbook.py`), multi-shot pipelines (`batch_record.py`), and layered auditing (`audit_project.py`).
-- Node.js (22+ for `cdp` host): web playbook browser bridge.
-- Xcode Command Line Tools (`swiftc`): default `stage-window` host for public web playbooks.
+- Python 3 (`python3` on macOS, `py -3` on Windows): filler-word coverage check, web playbooks (`record_playbook.py`), multi-shot pipelines (`batch_record.py`), and layered auditing (`audit_project.py`).
+- Node.js (22+ for `cdp` host and Windows managed stage windows): web playbook browser bridge.
+- Default `stage-window` host: Xcode Command Line Tools (`swiftc`) on macOS, or Microsoft Edge / Google Chrome on Windows (launched as a managed `--app` CDP window).
 - Pillow or `ffmpeg` (optional): tiles transition contact strips in `audit_project.py` (falls back to individual PNG frames when absent).
 
 Editing, captions, presets, auditing, and export via `oilstudio` work without them. See [Web playbooks](oil-studio/en/references/recording.md#web-playbooks).
@@ -88,7 +88,7 @@ Editing, captions, presets, auditing, and export via `oilstudio` work without th
 - The agent works with projects only through `oilstudio`. Projects from other recording apps are imported read-only; the originals are never changed.
 - On-device transcription doesn’t upload audio. If you choose Alibaba Cloud Bailian, the project’s audio is uploaded to the region you select.
 - API keys are set only in the app. The Skill never receives, stores, or displays them.
-- Recording needs your permission in both macOS and Oil Studio; the agent can’t grant it for you.
+- Recording needs your permission (macOS Screen Recording / Accessibility, or the in-app Agent recording consent prompt on Windows); the agent can’t grant it for you.
 
 For more detail, see [Data, permissions, and boundaries](oil-studio/README.md#data-permissions-and-boundaries).
 
@@ -151,9 +151,9 @@ The Skill is open source under the [MIT License](LICENSE). The Oil Studio app is
 
 ## 开始使用
 
-**需要：** macOS 15 及以上的 Apple 芯片 Mac，以及 Oil Studio（[官网](https://studio.oiloil.org) · [下载](https://download.oiloil.org/studio/OilStudio.dmg)），版本不低于 [SKILL.md](oil-studio/SKILL.md) 中的 `metadata.minAppVersion`。
+**需要：** macOS（Apple 芯片，macOS 15 及以上）或 Windows（Windows 10/11），以及 Oil Studio（[官网](https://studio.oiloil.org) · [macOS 下载](https://download.oiloil.org/studio/OilStudio.dmg)），版本不低于 [SKILL.md](oil-studio/SKILL.md) 中的 `metadata.minAppVersion`。
 
-**推荐：由 App 安装。** 打开 Oil Studio「设置 › AI Agent」，点“安装”。App 会安装 Skill 和命令行 `oilstudio`，并随 App 一起更新。
+**推荐：由 App 安装（macOS 官网版与 Windows 版）。** 打开 Oil Studio「设置 › AI Agent」，点“安装”。App 会安装 Skill 和命令行 `oilstudio`（Windows 安装到 `%USERPROFILE%\.local\bin\oilstudio.exe`），并随 App 一起更新。
 
 **Mac App Store 版：** 运行 `curl -fsSL https://studio.oiloil.org/agent/install.sh | sh`，安装与 Oil Studio 同版本的命令行和 Skill；Oil Studio 更新后再运行一次。说明见 [studio.oiloil.org/agent](https://studio.oiloil.org/agent/)。
 

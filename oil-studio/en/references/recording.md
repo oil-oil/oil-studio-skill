@@ -16,8 +16,9 @@ Titles, images, and redactions are proposed after recording, not drawn into the 
 ## Prepare
 
 - Confirm the subject and opening/ending states. Show a plan first for more than ten steps.
-- Prepare the window with `oilstudio record prepare --source <id> --size 1280x800 --center --activate`, or pass these options to `record start`. Use either `--position X,Y` or `--center`. External window adjustments require Accessibility access. Oil Studio can capture an occluded window, but your control tools may need it in front.
-- Move unrelated content and notifications out of the target.
+- **Canvas-aspect and readability guard**: Before recording a demo or voice-over screen supplement, read the target project's `canvasAspect` and `screenFraming` (via `settings get` or `context`). Match the capture window or region aspect ratio to the target canvas (for example, capture `4:3` for a `4:3` project rather than `16:9` inside `4:3`, which causes double letterboxing and unreadable text), target roughly `1000–1280` logical DIP width on HiDPI displays for sharp typography, and avoid capturing an extra desktop wallpaper border when the project already adds canvas wallpaper/padding.
+- Prepare the window with `oilstudio record prepare --source <id> --size 1280x800 --center --activate`, or pass these options to `record start`. Use either `--position X,Y` or `--center`. External window adjustments on macOS require Accessibility access. Oil Studio can capture an occluded window, but your control tools may need it in front.
+- Move unrelated content and notifications out of the target. When launching Chrome/Edge for demos, use a clean temp profile or pass `--disable-session-crashed-bubble` with clean `Preferences` (`exit_type: "Normal"`, `exited_cleanly: true`) so "Restore pages?" bubbles do not appear.
 - Record only the requested window. Never select a display without an explicit request or capture unrelated chat/email windows.
 - Clean interface clutter unrelated to the subject before recording: hide unrelated sidebars/toolbars, dismiss stray editor warnings or browser update/translation prompts, and strip tracking query parameters from visible URLs. Keep the subject in focus—feature product views for product demos and target code or output for developer tutorials. Serve local static files through a loopback HTTP server (or `browser.localServer`) so local filesystem paths never appear in the address bar.
 - Pre-warm tabs and dry-run interactive selectors before recording: bring pre-opened tabs to the foreground so lazy-loaded images paint, and test scripts/selectors that change UI state before starting the take.
@@ -55,22 +56,22 @@ The output cursor comes from your reports, not the real mouse. Before each click
 | `CANCELLED` | The user discarded the recording; no project exists. Stop and ask what to do next. |
 | `NO_RECORDING` | Run `oilstudio record status` and inspect `last`. |
 | `SOURCE_NOT_FOUND` | The window closed or changed; rerun `record sources`. |
-| `APP_REQUIRED` | Run `open -a "Oil Studio"` and retry once. |
-| `PERMISSION_REQUIRED` | Report `message` and `hint`, then stop. For missing access such as screen recording, ask the user to grant it on the app’s permissions page; if a terminal or AI sandbox blocked local access, ask the user to allow running `oilstudio` outside the sandbox instead of reopening the app; if it says the app was moved or deleted, ask the user to quit Oil Studio and open it again from the Applications folder. |
+| `APP_REQUIRED` | Launch Oil Studio (`open -a "Oil Studio"` on macOS, or from the Start Menu / install path on Windows) and retry once. |
+| `PERMISSION_REQUIRED` | Report `message` and `hint`, then stop. On macOS, ask the user to grant missing Screen Recording/Accessibility access in System Settings or the app’s permissions page; on Windows, ask the user to accept the in-app Agent recording consent prompt; if a terminal or AI sandbox blocked local access, ask the user to allow running `oilstudio` outside the sandbox instead of reopening the app; if it says the app was moved or deleted, ask the user to quit Oil Studio and open it again from Applications or its install location. |
 
 If your control tool fails and cannot continue, run `oilstudio record stop` or `--discard`; never leave recording running.
 
 ## Afterward
 
 1. Run `oilstudio idle <project> --submit`. It aligns delayed click reports, rebuilds automatic zooms from retained slices and changed regions, and immediately applies changes to recordings you made.
-2. Inspect the new duration/clips with `oilstudio context <project> --out <temporary-file>` and sample frames with `oilstudio frame <project> --output-ms <milliseconds> --out <png>`.
+2. **Post-record key-beat visual verification**: `oilstudio audit` checks metadata only and does not replace visual inspection. After recording or attaching segments, run `oilstudio frame <project> --output-ms <milliseconds> --out <png>` at each segment boundary and key action beat to visually confirm: (1) the intended target window actually came to the foreground with crisp, readable text, (2) zero unexpected popups (clipboard permission dialogs, Chrome/Edge "Restore pages?" bubbles, system toasts), and (3) floating controls (such as a recorder bar or HUD) are positioned unobstructed above subtitles and camera PiP. Also inspect updated duration and clips with `oilstudio context <project> --out <temporary-file>`.
 3. Generated zooms follow reported clicks. Follow Adjust zooms for small text or actions lacking reports.
 4. For titles, labels, image/B-roll, or redactions, follow “Add overlays and redactions” in SKILL.md and check the proposal receipt. Redactions use a fixed region and do not track moving objects; after application, inspect with `frame --text` and review the exported video.
 5. When requested, run `oilstudio export <project> --out <path.mp4>`. With redactions, confirm they have applied and sample the exported sensitive ranges.
 
 ## Web playbooks
 
-Use a playbook for longer web demonstrations that need optional beat captions, an on-screen analysis card, or zooms aligned to the same source-time range. Before recording, the script opens the first URL in the selected browser host, then asks Oil Studio to select and record the single matching window. Oil Studio must be running and the user must grant recording access. Microphone, camera, and system audio stay off. A run starts one long-lived browser automation process, so steps run with almost no scheduling delay.
+Use a playbook for longer web demonstrations that need optional beat captions, an on-screen analysis card, or zooms aligned to the same source-time range. Before recording, the script opens the first URL in the selected browser host, then asks Oil Studio to select and record the single matching window. Oil Studio must be running and the user must grant recording access. Microphone, camera, and system audio stay off. A run starts one long-lived browser automation process, so steps run with almost no scheduling delay. The same Playbook JSON runs on both macOS and Windows.
 
 ### Browser hosts
 
@@ -78,14 +79,20 @@ Nothing from automation may appear in the video: the control bar an agent browse
 
 | Host | When | Notes |
 | --- | --- | --- |
-| `stage-window` (default) | Public pages that need no sign-in | A borderless macOS WebKit window with no overlays. It has a single page and can’t switch tabs. Requires `node` and `swiftc` from the Xcode Command Line Tools. |
-| `cdp` | A signed-in session, several tabs, or scrolling inside a cross-origin embedded page | Connects through the debugging port to a Chromium-based browser the user started (Chrome, Edge, Brave, and so on) and drives it with native mouse and wheel events, with no overlays. Set `"browser": {"cdpURL": "http://127.0.0.1:9222"}`. Requires Node.js 22 or later. |
+| `stage-window` (default) | Public pages that need no sign-in | On macOS, a borderless WebKit window (requires `node` and `swiftc` from Xcode Command Line Tools). On Windows, a managed Edge/Chrome `--app` CDP stage window with an isolated temp profile and `--disable-session-crashed-bubble` (requires Edge or Chrome and Node.js 22+). No automation overlays; single page without tab switching. |
+| `cdp` | A signed-in session, several tabs, or scrolling inside a cross-origin embedded page | Connects through the debugging port to a Chromium-based browser the user started (Chrome, Edge, Brave, and so on) and drives it with native mouse and wheel events, with no overlays. Set `"browser": {"cdpURL": "http://127.0.0.1:9222"}`. Requires Node.js 22 or later (macOS and Windows). |
 | `browser` / `ego-browser` | Only when the user asks for it | An agent browser task space. Its control bar and action captions stay visible while it’s in control, so the pre-recording check stops it and it usually can’t record. |
 
-The user starts the cdp browser, or you run it with their approval. Use a dedicated profile folder: sign in once and reuse it, without touching the everyday browser profile:
+The user starts the cdp browser, or you run it with their approval. Use a dedicated profile folder (pass `--disable-session-crashed-bubble` so crash-restore bubbles never appear): sign in once and reuse it, without touching the everyday browser profile:
 
 ```sh
-open -na "Google Chrome" --args --remote-debugging-port=9222 --user-data-dir="$HOME/Library/Application Support/Oil Studio Demo Browser"
+# macOS
+open -na "Google Chrome" --args --remote-debugging-port=9222 --disable-session-crashed-bubble --user-data-dir="$HOME/Library/Application Support/Oil Studio Demo Browser"
+```
+
+```powershell
+# Windows (PowerShell)
+Start-Process "msedge.exe" -ArgumentList "--remote-debugging-port=9222", "--disable-session-crashed-bubble", "--no-first-run", "--user-data-dir=$env:LOCALAPPDATA\Oil Studio Demo Browser"
 ```
 
 For another Chromium browser, change the app name. `browser.cdpURL` accepts only local addresses (`127.0.0.1`, `localhost`, or `[::1]`). If the first `open` address is already open in a tab, such as a page the user just signed in to, the script uses that tab without reloading it; the same applies to `browser.tabs`. The script never closes the user’s browser or tabs.

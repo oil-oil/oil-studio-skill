@@ -11,6 +11,8 @@ import os
 import re
 import secrets
 import select
+import shutil
+import socket
 import subprocess
 import time
 import urllib.error
@@ -164,6 +166,10 @@ MESSAGES: dict[str, dict[str, str]] = {
     "stagePortTimeout": {"zh-Hans": "等待舞台窗口本地控制端口超时。", "en": "Timed out waiting for the stage window’s local control port."},
     "stageLoadFailed": {"zh-Hans": "舞台页未能加载到指定地址并取得实际标题：{detail}", "en": "The stage page couldn’t load the requested URL and report its actual title: {detail}"},
     "stageOperationFailed": {"zh-Hans": "舞台页操作失败：{detail}", "en": "The stage page operation failed: {detail}"},
+    "windowsBrowserNotFound": {"zh-Hans": "未找到用于 Windows 舞台窗口的 Microsoft Edge 或 Google Chrome；请安装 Edge/Chrome，或设置 browser.cdpURL。", "en": "Couldn’t find Microsoft Edge or Google Chrome for the Windows stage window. Install Edge or Chrome, or set browser.cdpURL."},
+    "windowsStageTimeout": {"zh-Hans": "等待 Windows 舞台浏览器调试端口就绪超时：{detail}", "en": "Timed out waiting for the Windows stage browser debugging port: {detail}"},
+    "windowsStageExited": {"zh-Hans": "Windows 舞台浏览器提前退出：{detail}", "en": "The Windows stage browser exited early: {detail}"},
+    "preflightScreenshotUnavailable": {"zh-Hans": "当前 Oil Studio 命令行版本不支持 record screenshot，无法执行开录前窗口快照检查；请升级 Oil Studio，或在 Playbook 中显式设置 browser.preflight 为 false 后重试。", "en": "This Oil Studio CLI build doesn’t support record screenshot for the pre-recording window check. Update Oil Studio, or explicitly set browser.preflight to false in the playbook and retry."},
     "unknownError": {"zh-Hans": "未知错误", "en": "unknown error"},
     "emptyOutput": {"zh-Hans": "无输出", "en": "empty output"},
     "targetOutsideWindow": {"zh-Hans": "网页目标换算后落在录制窗口之外；请检查窗口尺寸或选择器。", "en": "The web target falls outside the recording window after conversion. Check the window dimensions or selector."},
@@ -248,6 +254,8 @@ class StageWindowHost:
 
     @classmethod
     def start(cls, url: str, scratch_dir: Path) -> "StageWindowHost":
+        if sys.platform == "win32":
+            return WindowsStageHost.start(url, scratch_dir)  # type: ignore[return-value]
         scratch_dir.mkdir(parents=True, exist_ok=True)
         binary = scratch_dir / "record_playbook_stage"
         source = Path(__file__).with_name("record_playbook_stage.swift")
@@ -349,6 +357,186 @@ class StageWindowHost:
                 self.process.wait(timeout=5)
         if self.process.stdout:
             self.process.stdout.close()
+
+
+def _pick_free_loopback_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
+def find_windows_chromium_browser(env: Optional[dict[str, str]] = None,
+                                  preferred_app: Optional[str] = None) -> Optional[str]:
+    """Locate Microsoft Edge or Google Chrome on Windows (PATH first, then standard install folders)."""
+    lookup_env = os.environ if env is None else env
+
+    def find_edge() -> Optional[str]:
+        for binary in ("msedge.exe", "msedge"):
+            found = shutil.which(binary)
+            if found:
+                return found
+        for root in (lookup_env.get("PROGRAMFILES(X86)"), lookup_env.get("PROGRAMFILES"), lookup_env.get("LOCALAPPDATA")):
+            if not root:
+                continue
+            candidate = Path(root) / "Microsoft" / "Edge" / "Application" / "msedge.exe"
+            if candidate.is_file():
+                return str(candidate)
+        return None
+
+    def find_chrome() -> Optional[str]:
+        for binary in ("chrome.exe", "chrome"):
+            found = shutil.which(binary)
+            if found:
+                return found
+        for root in (lookup_env.get("PROGRAMFILES"), lookup_env.get("PROGRAMFILES(X86)"), lookup_env.get("LOCALAPPDATA")):
+            if not root:
+                continue
+            candidate = Path(root) / "Google" / "Chrome" / "Application" / "chrome.exe"
+            if candidate.is_file():
+                return str(candidate)
+        return None
+
+    pref = (preferred_app or "").casefold().removesuffix(".exe").strip()
+    if pref in ("chrome", "google chrome"):
+        return find_chrome()
+    if pref in ("msedge", "microsoft edge"):
+        return find_edge()
+    return find_edge() or find_chrome()
+
+
+class WindowsStageHost:
+    """Launch an isolated Edge/Chrome --app window with a local CDP port on Windows."""
+
+    DEFAULT_WINDOW_SIZE = (1280, 720)
+
+    def __init__(self, process: subprocess.Popen[bytes], cdp_url: str, profile_dir: Path, log_path: Path,
+                 window_size: tuple[int, int] = DEFAULT_WINDOW_SIZE, browser_path: str = "",
+                 initial_url: str = ""):
+        self.process = process
+        self.cdp_url = cdp_url
+        self.base_url = cdp_url
+        self.token: Optional[str] = None
+        self.profile_dir = profile_dir
+        self.log_path = log_path
+        self.window_size = window_size
+        self.browser_path = browser_path
+        self.browser_app = Path(browser_path).name if browser_path else ""
+        self.initial_url = initial_url
+
+    @staticmethod
+    def build_command(browser_path: str, url: str, port: int, profile_dir: Path,
+                      window_size: tuple[int, int] = DEFAULT_WINDOW_SIZE) -> list[str]:
+        width, height = int(window_size[0]), int(window_size[1])
+        return [
+            browser_path,
+            f"--app={url}",
+            f"--remote-debugging-port={port}",
+            f"--user-data-dir={profile_dir}",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--disable-session-crashed-bubble",
+            f"--window-size={width},{height}",
+        ]
+
+    @classmethod
+    def start(cls, url: str, scratch_dir: Path, *,
+              window_size: tuple[int, int] = DEFAULT_WINDOW_SIZE,
+              preferred_app: Optional[str] = None) -> "WindowsStageHost":
+        browser_path = find_windows_chromium_browser(preferred_app=preferred_app)
+        if not browser_path:
+            raise ValueError(message("windowsBrowserNotFound"))
+        scratch_dir.mkdir(parents=True, exist_ok=True)
+        profile_dir = scratch_dir / "profile"
+        profile_dir.mkdir(parents=True, exist_ok=True)
+        port = _pick_free_loopback_port()
+        command = cls.build_command(browser_path, url, port, profile_dir, window_size=window_size)
+        log_path = scratch_dir / "windows-stage-host.log"
+        popen_kwargs: dict[str, Any] = {}
+        if os.name == "nt":
+            popen_kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200)
+        else:
+            popen_kwargs["start_new_session"] = True
+        with log_path.open("wb") as log_file:
+            process = subprocess.Popen(command, stdout=log_file, stderr=log_file, **popen_kwargs)
+        host = cls(process, f"http://127.0.0.1:{port}", profile_dir, log_path,
+                   window_size=window_size, browser_path=browser_path, initial_url=url)
+        try:
+            host.wait_until_ready()
+        except BaseException:
+            host.close()
+            raise
+        return host
+
+    def wait_until_ready(self, timeout: float = 30.0) -> dict[str, Any]:
+        deadline = time.monotonic() + timeout
+        version_url = f"{self.cdp_url}/json/version"
+        list_url = f"{self.cdp_url}/json/list"
+        last_error: Optional[Exception] = None
+        version_payload: Optional[dict[str, Any]] = None
+        while time.monotonic() < deadline:
+            if self.process.poll() is not None:
+                detail = self._log_tail() or message("emptyOutput")
+                raise ValueError(message("windowsStageExited", detail=detail))
+            try:
+                if version_payload is None:
+                    with urllib.request.urlopen(version_url, timeout=2) as response:
+                        payload = json.loads(response.read().decode("utf-8"))
+                    if isinstance(payload, dict) and isinstance(payload.get("webSocketDebuggerUrl"), str):
+                        version_payload = payload
+                if version_payload is not None:
+                    with urllib.request.urlopen(list_url, timeout=2) as response:
+                        targets = json.loads(response.read().decode("utf-8"))
+                    if isinstance(targets, list):
+                        for target in targets:
+                            if not isinstance(target, dict) or target.get("type") != "page":
+                                continue
+                            target_url = str(target.get("url") or "")
+                            if not target_url or target_url == "about:blank":
+                                continue
+                            if not self.initial_url or comparable_urls_match(target_url, self.initial_url) \
+                                    or target_url.startswith(("http://", "https://")):
+                                return version_payload
+            except (OSError, ValueError, urllib.error.URLError) as exc:
+                last_error = exc
+            time.sleep(0.1)
+        detail = str(last_error or self._log_tail() or message("emptyOutput"))
+        raise ValueError(message("windowsStageTimeout", detail=detail))
+
+    def _log_tail(self) -> str:
+        try:
+            return self.log_path.read_text(encoding="utf-8", errors="replace")[-3000:].strip()
+        except OSError:
+            return ""
+
+    def close(self) -> None:
+        if self.process.poll() is None:
+            try:
+                self.process.terminate()
+            except OSError:
+                pass
+            else:
+                try:
+                    self.process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    try:
+                        self.process.kill()
+                    except OSError:
+                        pass
+                    else:
+                        try:
+                            self.process.wait(timeout=5)
+                        except subprocess.TimeoutExpired:
+                            pass
+        shutil.rmtree(self.profile_dir, ignore_errors=True)
+
+
+def start_stage_host(url: str, scratch_dir: Path, *,
+                     window_size: tuple[int, int] = WindowsStageHost.DEFAULT_WINDOW_SIZE,
+                     preferred_app: Optional[str] = None) -> StageWindowHost | WindowsStageHost:
+    """Start the platform-appropriate isolated stage window host."""
+    if sys.platform == "win32":
+        return WindowsStageHost.start(url, scratch_dir, window_size=window_size, preferred_app=preferred_app)
+    return StageWindowHost.start(url, scratch_dir)
 
 
 def require(condition: bool, message_key: str, **values: Any) -> None:

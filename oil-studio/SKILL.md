@@ -1,9 +1,9 @@
 ---
 name: oil-studio
-description: "Record and edit local macOS Oil Studio projects: demos, fine cuts, zooms, overlays, redactions, captions, chapters, narration, and MP4/MOV/M4V clip import. 用 Oil Studio 录制与剪辑本机录屏工程、导入视频切片段与导出成片；提到 Oil Studio 或录屏工程时使用，不用于普通视频快剪或直接修改工程包文件。"
+description: "Record and edit local macOS and Windows Oil Studio projects: demos, fine cuts, zooms, overlays, redactions, captions, chapters, narration, and MP4/MOV/M4V clip import. 用 Oil Studio 录制与剪辑本机录屏工程、导入视频切片段与导出成片；提到 Oil Studio 或录屏工程时使用，不用于普通视频快剪或直接修改工程包文件。"
 metadata:
-  version: 0.15.0
-  minAppVersion: 0.3.44
+  version: 0.16.0
+  minAppVersion: 0.3.25
 ---
 
 # Oil Studio
@@ -16,13 +16,29 @@ For an English conversation, read [the English workflow](en/SKILL.en.md) and fol
 
 ## 开始前
 
-1. 用本文件 frontmatter 的 `metadata.version` 运行 `OILSTUDIO_SKILL_VERSION=0.15.0 oilstudio status`。
-   - 命令不存在：运行 Oil Studio 官网的安装脚本 `curl -fsSL https://studio.oiloil.org/agent/install.sh | sh`，运行前告诉用户这是在安装 Oil Studio 命令行。Mac App Store 版会直接装好，装好后重新运行这一步；脚本提示官网版自带命令行时，请用户在 Oil Studio「设置 › AI Agent」里点「安装」，然后停止；提示没有找到 Oil Studio 或版本还不支持时，把提示转告用户并停止。
+先按当前系统做平台分流，后续剪辑、字幕、提案与审片流程完全一致：
+
+| 差异项 | macOS | Windows |
+| --- | --- | --- |
+| 版本检查 | `OILSTUDIO_SKILL_VERSION=0.16.0 oilstudio status` | PowerShell：`$env:OILSTUDIO_SKILL_VERSION='0.16.0'; oilstudio status` |
+| 缺少命令行安装 | `curl -fsSL https://studio.oiloil.org/agent/install.sh \| sh` 或 Oil Studio「设置 › AI Agent」点「安装」 | Oil Studio「设置 › AI Agent」点「安装」（安装到 `%USERPROFILE%\.local\bin\oilstudio.exe`） |
+| 启动应用 | `open -a "Oil Studio"` | 从开始菜单或安装路径启动 `Oil Studio` |
+| 运行内置 Python 脚本 | `python3 -B "<Skill目录>/scripts/..."` | `py -3 -B "<Skill目录>\scripts\..."` |
+| 撤销快捷键 | `⌘Z` | `Ctrl+Z` |
+| 网页 Playbook 默认舞台宿主 | 原生 `stage-window`（WKWebView 独立窗口）；需登录态或多标签用 `cdp` | 托管 Edge/Chrome `--app` CDP 舞台窗口；需登录态或多标签用 `cdp` |
+| 导出编码 | H.264 / HEVC / AV1 | H.264 / HEVC / AV1（硬件或系统编码器可用时） |
+| 录制权限 | 系统「屏幕录制」+「辅助功能」权限 | Oil Studio 应用内 Agent 录制授权提示 |
+| 旁白配音（`narration`） | 需 Oil Studio ≥ 0.3.26（调用前以 `oilstudio narration --help` 核对） | 随版本逐步支持（调用前以 `oilstudio narration --help` 核对） |
+
+1. 用本文件 frontmatter 的 `metadata.version` 运行版本检查（macOS 运行 `OILSTUDIO_SKILL_VERSION=0.16.0 oilstudio status`，Windows PowerShell 运行 `$env:OILSTUDIO_SKILL_VERSION='0.16.0'; oilstudio status`）。
+   - 命令不存在：
+     - macOS：运行 Oil Studio 官网的安装脚本 `curl -fsSL https://studio.oiloil.org/agent/install.sh | sh`，运行前告诉用户这是在安装 Oil Studio 命令行。Mac App Store 版会直接装好，装好后重新运行这一步；脚本提示官网版自带命令行时，请用户在 Oil Studio「设置 › AI Agent」里点「安装」，然后停止；提示没有找到 Oil Studio 或版本还不支持时，把提示转告用户并停止。
+     - Windows：请用户在 Oil Studio「设置 › AI Agent」里点「安装」（会将命令行装到 `%USERPROFILE%\.local\bin\oilstudio.exe`），装好并确认 PATH 生效后重新运行这一步；未安装 Oil Studio 时请用户先安装并停止。
    - 有 `skill.compatible` 时，若为 false，向用户转达 `skill.action.message` 和 `skill.action.hint` 并停止；为 true 时继续。若为 null，说明版本未被正确提供，重新核对后停止。
    - 没有 `skill.compatible` 表示 App 版本较旧：按语义版本各段数字比较 `app.version` 与本文件的 `minAppVersion`，版本过低请用户升级 Oil Studio 并停止；版本无法取得时说明无法核对，不用 `cli.version` 代替。
    - 有 `skill.update`：本机有比 App 内置版本旧的 Skill 副本（可能就是你正在读的这一份）。把 `skill.update.message` 告诉用户；用户同意后运行 `installations[].command`，把那一份换成随 App 更新的链接（原目录会改名备份），换完后新开的会话才会读到新版本。不影响本次任务，继续。
-   - `app.relaunchRequired` 为 true：正在运行的 Oil Studio 已被移动或删除，录制等操作会失败。请用户退出 Oil Studio，再从“应用程序”文件夹重新打开，然后停止。
-   - 核对 `app.channel`、`app.otherInstallations`、`warnings` 与 `speech`（若有）：本机同时装有官网版与 Mac App Store 版时，各版本的设置与云端 API Key 相互独立；若 `warnings` 提示多版本共存或长视频任务下 `speech.autoResolvedEngine` 为 `system` / `null`，先提醒用户核对连接的版本与语音引擎设置，再开始长时间识别。
+   - `app.relaunchRequired` 为 true：正在运行的 Oil Studio 已被移动或删除，录制等操作会失败。请用户退出 Oil Studio，再从“应用程序”文件夹或安装位置重新打开，然后停止。
+   - 核对 `app.channel`、`app.otherInstallations`、`warnings` 与 `speech`（若有）：本机同时装有多个发行通道（如官网版与 Mac App Store 版）时，各版本的设置与云端 API Key 相互独立；若 `warnings` 提示多版本共存或长视频任务下 `speech.autoResolvedEngine` 为 `system` / `null`，先提醒用户核对连接的版本与语音引擎设置，再开始长时间识别。
 2. 确定工程路径。Oil Studio 工程是以 `.oilstudio` 结尾的包。
    - 用户给了 `.oilstudio` 路径：直接使用。
    - 用户给的是其他录屏软件的工程：运行 `oilstudio import <路径>`，用返回的 `path` 继续，并告诉用户"已转换为 Oil Studio 工程，保存在 <path>，原工程没有改动"。同一工程再次 import 会直接返回已有的转换结果，不会重复复制。
@@ -65,7 +81,7 @@ For an English conversation, read [the English workflow](en/SKILL.en.md) and fol
 - 不直接读写工程目录里的文件，一律通过 `oilstudio`。
 - 修改只能以提案提交（`plan submit`、`subtitles apply`、`chapters apply`、`pauses --submit`、`idle --submit`、`settings apply`）。提交命令的返回里看 `autoApplied`：
   - `false`：等用户在 App 里确认。不要说"已剪好"，要说"已提交，等你在 Oil Studio 里确认"。保存 `proposalId` 和尚未完成的后续任务；一次等待超时不代表用户拒绝，也不代表整项任务完成。如果同时返回了 `skipped`、而 `applied` 为空，说明这次什么都没有应用（工程会直接应用 AI 修改，但这些条目被跳过了），按 `skipped` 里的原因处理，不要说成等待确认。
-  - `true`：修改已经生效（已开启全局「AI 的修改直接生效」偏好，或此前未切换全局开关时由工程标记启用）。汇报 `applied` 的条数和 `skipped` 的原因，告诉用户可以在 Oil Studio 里按 ⌘Z 撤销；不需要再运行 `proposal status --wait`。
+  - `true`：修改已经生效（已开启全局「AI 的修改直接生效」偏好，或此前未切换全局开关时由工程标记启用）。汇报 `applied` 的条数和 `skipped` 的原因，告诉用户可以在 Oil Studio 里按 ⌘Z（Windows 按 Ctrl+Z）撤销；不需要再运行 `proposal status --wait`。
   - 提交前想知道是哪一种：看 context 的 `autoApply`。它为 true 而返回 `autoApplied: false`，说明工程没有在 Oil Studio 里打开，修改会在用户打开工程时自动生效；这时不要接着导出，先告诉用户。
 - `subtitles generate` 和章节一样直接生效，不需要用户确认，之后在 App 里可以撤销；工程不需要先在 App 里打开，App 没开也能用。工程里还有等待用户确认的 AI 修改时，它会拒绝并说明原因，不识别、不改工程：先请用户在 Oil Studio 里处理那条修改；Oil Studio 正在处理别的修改时也会拒绝，稍后重试一次即可。它不同于只生成转录缓存的 `transcribe`。
 - `narration generate / import` 生成或导入字幕配音后直接保存；已打开工程通过 App 一步撤销，离线工程检查版本后保存。详见 [字幕配音](references/narration.md)。
@@ -85,13 +101,14 @@ For an English conversation, read [the English workflow](en/SKILL.en.md) and fol
 网页动作多、需要按拍编排缩放或画面解剖卡片时，使用[网页 Playbook](references/recording.md#网页-playbook) 和 `scripts/record_playbook.py`；多段连续演示可使用 `scripts/batch_record.py` 实现串行录制与后台并行后处理重叠，录完可用 `scripts/audit_project.py` 做并行体检与状态切换连拍核验。该流程只通过网页自动化接口操作网页，不使用 Computer Use；**演示录制默认不加字幕（除非用户明确要求加字幕）**。
 **不要录正在被 Agent 接管的浏览器窗口**：这类浏览器会在页面上画控制条、边框和动作气泡，会原样录进成片。网页演示用 Playbook 的独立舞台（默认），需要登录态或多个标签页时用 cdp 宿主连接用户自己启动的浏览器，见[录制](references/recording.md#浏览器宿主)。
 
-1. `oilstudio status` 的 `app.running` 为 false：运行 `open -a "Oil Studio"`，等几秒后再查一次；若返回 `permissions` 字段，先核对 `screenRecording` 与 `accessibility`，无辅助功能权限时不调用 `--perform` 或窗口尺寸调整，提前选择替代方式或请用户授权。
+1. `oilstudio status` 的 `app.running` 为 false：启动 Oil Studio（macOS 运行 `open -a "Oil Studio"`，Windows 从开始菜单或安装路径启动），等几秒后再查一次；macOS 返回 `permissions` 字段时，先核对 `screenRecording` 与 `accessibility`，无辅助功能权限时不调用 `--perform` 或窗口尺寸调整，提前选择替代方式或请用户授权。
 2. 把要录的窗口准备到开场状态（打开页面、登录、调好窗口大小）。准备过程不录。
+   - **画布比例与可读性守卫**：先核对目标工程的 `canvasAspect` 与 `screenFraming`，让被录窗口或区域的比例与目标画布一致（例如 `4:3` 工程直接录 `4:3` 窗口，不要把 `16:9` 塞进 `4:3` 导致双重黑边和字迹模糊）；高分屏上优先把窗口逻辑宽度控制在约 `1000–1280` DIP；工程本身已有画布壁纸/留白时，只录应用窗口本身，不要额外套一层桌面壁纸边框。启动 Chrome/Edge 演示时使用干净临时配置目录或加 `--disable-session-crashed-bubble` 与干净的 `Preferences`，避免出现「要恢复页面吗？」气泡。
 3. 运行 `oilstudio record sources`，按 `app` 和 `title` 找到要录的那个窗口，记下 `id`。
-   - 录制需要 macOS 的屏幕录制权限（给 Oil Studio），只能由用户授权，不要去改系统设置。旧版 Oil Studio 第一次录制时还会弹出确认框，命令会等用户点"允许"，不要自己去点。
+   - 录制权限只能由用户授予：macOS 需授予 Oil Studio 屏幕录制（以及可选的辅助功能）权限，不要去改系统设置；Windows 或旧版 macOS 首次录制会在应用内弹出 Agent 录制授权提示，命令会等待用户点「允许」，不要自己去点。
    - 返回 `PERMISSION_REQUIRED`：把 `message` 和 `hint` 原样告诉用户（它写明了缺哪一项授权、是否被沙箱拦住本机连接，或者 App 需要重新打开），这一轮到此停止。用户处理完后再从这一步重新开始。
    - 有多个窗口都像目标：列出来请用户选。只录用户要的那个窗口；用户没说录整块屏幕就不要选屏幕。
-4. 可先运行 `oilstudio record prepare --source <id> --size 1280x800 --center --activate` 调整窗口；`--position X,Y` 与 `--center` 二选一。也可将这些参数直接加到 `record start`。调整外部窗口需要辅助功能权限。
+4. 可先运行 `oilstudio record prepare --source <id> --size 1280x800 --center --activate` 调整窗口；`--position X,Y` 与 `--center` 二选一。也可将这些参数直接加到 `record start`。macOS 调整外部窗口需要辅助功能权限。
 5. 运行 `oilstudio record start --source <id>`。默认不录麦克风、摄像头和系统声音（用户明确要求时才加 `--microphone`、`--camera`、`--system-audio`），并**默认保留自动缩放与点击波纹**以发挥录屏演示优势。新版本还支持在开录时指定 `--default-zoom-level <倍率>`、`--crop <x,y,w,h>`、`--preset <预设>`、`--directory <目录>`，以及仅在用户明确要求关闭时使用的 `--no-auto-zoom` / `--no-click-ripple`（若旧版 CLI 不支持这些参数，录完后改用 `settings apply` 或 `plan submit` 调整）。
    - `RECORDER_BUSY`：用户正在自己录制，告诉用户后停止。
 6. 按计划操作被录的窗口。不用赶时间，操作之间的等待稍后会剪掉。
@@ -101,7 +118,7 @@ For an English conversation, read [the English workflow](en/SKILL.en.md) and fol
 7. 运行 `oilstudio record stop`，记下返回的 `path`。
    - 录坏了想重来：`oilstudio record stop --discard`，回到第 2 步。
 8. 按"删除空档"处理这个工程。
-9. 需要让观众看清小字或细节时，按"调整缩放"处理；用户要成片时按"导出成片"处理。
+9. **录后关键节拍视觉抽查**：`oilstudio audit` 只检查元数据；录完或并入片段后，在每个片段边界和关键动作节拍运行 `oilstudio frame <工程> --output-ms <毫秒> --out <png>` 亲眼核对三件事：(1) 目标窗口确实切到了前台且文字清晰可读；(2) 画面里没有任何意外弹窗（剪贴板权限框、Chrome/Edge「要恢复页面吗？」气泡、系统通知吐司等）；(3) 浮层控件（如录制条、HUD）没有被字幕或摄像头画中画遮挡。需要让观众看清小字或细节时，按"调整缩放"处理；用户要成片时按"导出成片"处理。
 10. 汇报：工程路径、成片时长、删了多少空档。
 
 录制过程中不用运行 `oilstudio progress`（这时还没有工程）；停止录制拿到 `path` 之后的步骤再照常汇报进度。
@@ -115,7 +132,7 @@ For an English conversation, read [the English workflow](en/SKILL.en.md) and fol
    - context 的 `autoApply` 为 true：按“收紧停顿”或“精剪”照常提交，生效后重新取 context，再补画面。
    - 否则：按“精剪”写好方案并 `plan validate`，**先不要提交**。补录会改变工程，已提交但还没确认的方案会因此失效。之后的 `context`、`record start`、`frame` 都加 `--plan <方案文件>`，命令按方案剪后的时间线读写，返回的 `plan.stale` 为 true 只说明补录改了工程，投影照常可用。
 3. 按讲解拆成几段画面，每段对应一句或连续几句：这段讲什么 → 在哪个窗口做什么 → 讲到哪个词时做哪一步。各段首尾相接：每段从上一段结束的时刻开始录，录到下一段开始。讲的是概念、没有可演示的操作时也要有画面：把相邻那段录长一点，停在相关页面上，不要留空档。相邻两段之间零点几秒的缝不用管，画面会停在上一段的最后一帧。说不清要演示哪个页面或功能时问用户，不要编造操作。超过 5 段时先把计划列给用户。
-4. 把要录的窗口准备到这段的开场状态（准备过程不录），用 `record sources` 找到窗口 `id`。
+4. 把要录的窗口准备到这段的开场状态（准备过程不录），先读口播工程的 `canvasAspect` 与 `screenFraming`，按画布比例准备采集窗口（高分屏目标约 `1000–1280` DIP 逻辑宽度、避免双重黑边和额外桌面壁纸边框），再用 `record sources` 找到窗口 `id`。
 5. 录一段：`oilstudio record start --source <id> --into <口播工程> --at-output-ms <这段开始的成片毫秒> [--plan <方案文件>]`。不要加 `--microphone`、`--camera`、`--system-audio`。
    - 录制从这一刻起按真实时间走：开始后第 N 毫秒就是成片里的 `at-output-ms + N`。某一步要在讲到某个词时发生，就在开始后 `词的 outputStartMs − at-output-ms` 毫秒执行；用 `record status` 的 `durationSourceMs` 看已经录了多久。点击前照常 `record click` 申报。
    - 操作需要等待（页面加载、动画）时，把那一步提前开始，让结果出现在讲到它的时候。
@@ -123,7 +140,7 @@ For an English conversation, read [the English workflow](en/SKILL.en.md) and fol
    - **重录某一段**：加 `--replace-until-output-ms <这段结束的成片毫秒>`，并入时先清掉 `[at-output-ms, 这个时刻)` 里的旧片段再放新片段，旧片段不会在新片段后面残留；新片段比这段短时，剩下的部分会出现在 `screenGaps` 里。
    - **带 `--plan` 时每段都加 `--replace-until-output-ms <这段结束的成片毫秒>`**：方案剪掉的部分在当前工程里还在，不写终点时，排在这段后面的旧片段会在方案生效后盖住新片段的结尾。
    - 网页演示用 [网页 Playbook](references/recording.md#网页-playbook) 的 `attach` 与动作的 `atMs`，脚本会按录制时钟等到每一步；`attach.plan` 和 `attach.replaceUntilOutputMs` 对应上面两个参数。
-6. 核对：对每段讲到关键词的时刻运行 `oilstudio frame <口播工程> --output-ms <毫秒> --zoom none --text --out <png> [--plan <方案文件>]`，确认画面就是讲解说的内容。偏早或偏晚用 `plan submit` 的 `screenClips` 移动（`move`）、裁剪（`trim`）或变速（`speed`）；录错了就按上一步重录这一段。格式见 [提案格式](references/proposal-formats.md)。
+6. 核对（`oilstudio audit` 只查元数据，不能替代视觉核验）：在每个片段边界和讲到关键词的节拍运行 `oilstudio frame <口播工程> --output-ms <毫秒> --zoom none --text --out <png> [--plan <方案文件>]`，确认目标窗口已前台显示且文字清晰可读、无意外弹窗（权限框/Chrome 或 Edge「恢复页面」气泡/系统吐司）、浮层控件未被字幕与摄像头画中画遮挡，且画面与讲解一致。偏早或偏晚用 `plan submit` 的 `screenClips` 移动（`move`）、裁剪（`trim`）或变速（`speed`）；录错了就按上一步重录这一段。格式见 [提案格式](references/proposal-formats.md)。
 7. 所有段补完后再取一次 context（有方案草稿时加 `--plan`），确认 `screenGaps` 为空（段与段之间不到 0.5 秒的缝可以不管）。还有空档时：这段口播里有人在讲话，就补录或把相邻片段录长；这段是没有讲话的等待，就把这段口播加进精剪方案。用户明确要某处人像全屏时，才在布局轨提交 `camera` 布局。
 8. 有方案草稿时最后提交一次：补录改变了工程，方案里的两份指纹已经过期。用新文件名重新取 context，确认 `utterances` 和起草方案时一致（期间只多了你录的片段）后，把新的 `projectFingerprint`、`contextFingerprint` 写进方案，`plan validate` 后 `plan submit`，按共同规则汇报。`utterances` 变了就说明用户改过工程，重新准备方案。用户要成片时，等方案生效后按“导出成片”处理。
 9. 汇报：补了几段、各对应哪几句话、剪掉了哪些等待、哪些地方需要用户看一眼。
@@ -274,7 +291,7 @@ oilstudio subtitles apply "<工程>" "$WORK/05-subtitle-edits.json" --plan "$WOR
 
 ## 导出成片
 
-先读 [工程配置与导出](references/video-settings-and-export.md) 的导出一节。运行 `oilstudio export <工程> --out <路径.mp4>`，未指定的参数沿用工程已保存的导出设置；默认放在工程所在目录。支持 MP4 / GIF、极小等质量、H.264 / HEVC / AV1 编码和成片时间范围。
+先读 [工程配置与导出](references/video-settings-and-export.md) 的导出一节。运行 `oilstudio export <工程> --out <路径.mp4>`，未指定的参数沿用工程已保存的导出设置；默认放在工程所在目录。支持 MP4 / GIF、极小等质量、编码（macOS 支持 H.264 / HEVC / AV1；Windows 支持 H.264 / HEVC，编码器可用时支持 AV1）和成片时间范围。
 
 - 要烧录字幕：加 `--subtitles burn`；同时要 SRT：加 `--srt`。
 - 目标已存在时先问用户，不自己覆盖。

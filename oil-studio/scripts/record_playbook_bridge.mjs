@@ -226,7 +226,19 @@ async function cdpHost() {
   };
   // A tab the user already opened at the same address keeps its sign-in and scroll position.
   const findOrCreate = async (url, background) => {
-    let target = (await pageTargets()).find(item => sameURL(item.url, url));
+    const targets = await pageTargets();
+    let target = targets.find(item => sameURL(item.url, url));
+    if (!target && BRIDGE.stageManaged && !background) {
+      // Never spawn a second tabbed browser window when attached to a managed --app stage window.
+      target = targets.find(item => item.url && item.url !== "about:blank") || targets[0];
+      if (!target) throw new Error(MSG.cdpUnavailable);
+      const page = await pageFor(target);
+      if (!target.url || target.url === "about:blank") {
+        await page.goto(url);
+        await page.waitForLoadState();
+      }
+      return page;
+    }
     if (!target) {
       const { targetId } = await browser.send("Target.createTarget", { url, background });
       for (let attempt = 0; attempt < 50 && !target; attempt++) {

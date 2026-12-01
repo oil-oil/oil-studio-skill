@@ -1,9 +1,9 @@
 ---
 name: oil-studio
-description: "Record and edit local macOS Oil Studio projects: demos, fine cuts, zooms, overlays, redactions, captions, chapters, narration, and MP4/MOV/M4V clip import. 用 Oil Studio 录制与剪辑本机录屏工程、导入视频切片段与导出成片；提到 Oil Studio 或录屏工程时使用，不用于普通视频快剪或直接修改工程包文件。"
+description: "Record and edit local macOS and Windows Oil Studio projects: demos, fine cuts, zooms, overlays, redactions, captions, chapters, narration, and MP4/MOV/M4V clip import. 用 Oil Studio 录制与剪辑本机录屏工程、导入视频切片段与导出成片；提到 Oil Studio 或录屏工程时使用，不用于普通视频快剪或直接修改工程包文件。"
 metadata:
-  version: 0.15.0
-  minAppVersion: 0.3.44
+  version: 0.16.0
+  minAppVersion: 0.3.25
 ---
 
 # Oil Studio
@@ -16,13 +16,29 @@ Task navigation: [Fine cut](#fine-cut) · [Overlays and redactions](#add-overlay
 
 ## Before starting
 
-1. Run `OILSTUDIO_SKILL_VERSION=0.15.0 oilstudio status`, using this file's frontmatter `metadata.version`.
-   - If the command is missing, run the installer from the Oil Studio website, `curl -fsSL https://studio.oiloil.org/agent/install.sh | sh`, and first tell the user that it installs the Oil Studio command line. The Mac App Store edition installs directly; run this step again afterward. If the installer says the website edition includes the command line, ask the user to choose Install in Settings › AI Agent in Oil Studio, then stop. If it says Oil Studio isn't installed or this version isn't supported yet, report that to the user and stop.
+Branch by platform at entry; the rest of the editing, captioning, proposal, and review workflow is identical on both platforms:
+
+| Platform difference | macOS | Windows |
+| --- | --- | --- |
+| Version check | `OILSTUDIO_SKILL_VERSION=0.16.0 oilstudio status` | PowerShell: `$env:OILSTUDIO_SKILL_VERSION='0.16.0'; oilstudio status` |
+| Missing CLI install | `curl -fsSL https://studio.oiloil.org/agent/install.sh \| sh` or Settings › AI Agent → Install | Settings › AI Agent → Install (installs to `%USERPROFILE%\.local\bin\oilstudio.exe`) |
+| Launch app | `open -a "Oil Studio"` | Start Menu or install path (`Oil Studio`) |
+| Run bundled Python scripts | `python3 -B "<skill-dir>/scripts/..."` | `py -3 -B "<skill-dir>\scripts\..."` |
+| Undo shortcut | `⌘Z` | `Ctrl+Z` |
+| Web Playbook default stage host | Native `stage-window` (WKWebView); use `cdp` for signed-in sessions or multiple tabs | Managed Edge/Chrome `--app` CDP stage window; use `cdp` for signed-in sessions or multiple tabs |
+| Export codecs | H.264 / HEVC / AV1 | H.264 / HEVC / AV1 (when an encoder is available) |
+| Recording permissions | macOS Screen Recording + Accessibility | In-app Agent recording consent prompt in Oil Studio |
+| Narration (`narration`) | Requires macOS Oil Studio ≥ 0.3.26 (verify via `oilstudio narration --help`) | Verify availability via `oilstudio narration --help` |
+
+1. Run the version check using this file's frontmatter `metadata.version` (`OILSTUDIO_SKILL_VERSION=0.16.0 oilstudio status` on macOS, or `$env:OILSTUDIO_SKILL_VERSION='0.16.0'; oilstudio status` in Windows PowerShell).
+   - If the command is missing:
+     - On macOS, run the installer from the Oil Studio website, `curl -fsSL https://studio.oiloil.org/agent/install.sh | sh`, and first tell the user that it installs the Oil Studio command line. The Mac App Store edition installs directly; run this step again afterward. If the installer says the website edition includes the command line, ask the user to choose Install in Settings › AI Agent in Oil Studio, then stop. If it says Oil Studio isn't installed or this version isn't supported yet, report that to the user and stop.
+     - On Windows, ask the user to open Settings › AI Agent in Oil Studio and choose Install (which installs `%USERPROFILE%\.local\bin\oilstudio.exe`), then rerun this step once PATH is updated. If Oil Studio isn't installed, ask the user to install it and stop.
    - If `skill.compatible` is present and false, report `skill.action.message` and `skill.action.hint` and stop. If true, continue. If null, check the supplied version and stop.
    - If `skill.compatible` is absent, the app is older. Compare `app.version` with this file's `minAppVersion` numerically, component by component; ask the user to update Oil Studio and stop if it is too old. If the version is unavailable, explain that compatibility could not be checked; do not substitute `cli.version`.
-   - If `skill.update` is present, this Mac has a copy of the Skill older than the one built into the app, possibly the copy you're reading. Tell the user `skill.update.message`; with their approval, run `installations[].command`, which renames the old folder as a backup and replaces it with a link that follows app updates. New sessions read the new version. This doesn't affect the current task; continue.
-   - If `app.relaunchRequired` is true, the running Oil Studio was moved or deleted and recording will fail. Ask the user to quit Oil Studio and open it again from the Applications folder, then stop.
-   - Inspect `app.channel`, `app.otherInstallations`, `warnings`, and `speech` when present: if both website and Mac App Store editions are installed, their settings and cloud API keys are separate. If `warnings` notes multiple copies or `speech.autoResolvedEngine` is `system` / `null` before a long transcription, confirm the target copy and speech engine with the user first.
+   - If `skill.update` is present, this machine has a copy of the Skill older than the one built into the app, possibly the copy you're reading. Tell the user `skill.update.message`; with their approval, run `installations[].command`, which renames the old folder as a backup and replaces it with a link that follows app updates. New sessions read the new version. This doesn't affect the current task; continue.
+   - If `app.relaunchRequired` is true, the running Oil Studio was moved or deleted and recording will fail. Ask the user to quit Oil Studio and open it again from Applications or its install location, then stop.
+   - Inspect `app.channel`, `app.otherInstallations`, `warnings`, and `speech` when present: if multiple editions (such as website and Mac App Store builds) are installed, their settings and cloud API keys are separate. If `warnings` notes multiple copies or `speech.autoResolvedEngine` is `system` / `null` before a long transcription, confirm the target copy and speech engine with the user first.
 2. Identify the project path. Oil Studio projects are packages ending in `.oilstudio`.
    - Use a supplied `.oilstudio` path directly.
    - For another recording app's project, run `oilstudio import <path>`, continue with the returned `path`, and explain where the converted project was saved and that the original is unchanged. Reimporting returns the existing conversion without another copy.
@@ -31,7 +47,7 @@ Task navigation: [Fine cut](#fine-cut) · [Overlays and redactions](#add-overlay
 3. On failure, read `error.code` and `error.hint`. Stop after the same command fails twice and report its `message`.
    - `SKILL_OUTDATED`: stop retrying immediately and report `message` and `hint` to the user.
    - `CLI_UPDATE_REQUIRED`: Oil Studio was updated but the command line is older. Run the installer from step 1, then retry once.
-   - `APP_NOT_INSTALLED`: Oil Studio isn't installed on this Mac. Ask the user to install it, then stop.
+   - `APP_NOT_INSTALLED`: Oil Studio isn't installed on this machine. Ask the user to install it, then stop.
    - `PERMISSION_REQUIRED`: report `message` and `hint`, then stop. It names the missing access (or, in older versions of Oil Studio, says the user canceled the access request); if it says the terminal or AI sandbox blocked local access, ask the user to allow running `oilstudio` outside the sandbox instead of trying `open -a "Oil Studio"` or retrying inside the sandbox.
    - `needs_import`: import first as above.
    - `UNSUPPORTED_MEDIA`: the video's format or codec isn't supported, it has no picture, or it's copy-protected. Report `message` to the user; don't retry with other options.
@@ -65,7 +81,7 @@ Task navigation: [Fine cut](#fine-cut) · [Overlays and redactions](#add-overlay
 - Access projects only through `oilstudio`; never read or write package contents directly.
 - Submit changes only through `plan submit`, `subtitles apply`, `chapters apply`, `pauses --submit`, `idle --submit`, or `settings apply`. Check `autoApplied`:
   - `false`: say the proposal awaits approval in Oil Studio. Save `proposalId` and outstanding follow-up work. A wait timeout is neither rejection nor completion. If the result also has `skipped` and an empty `applied`, nothing was applied (the project applies AI changes directly, but these items were skipped); act on the reasons in `skipped` instead of saying it awaits approval.
-  - `true`: report only the actual `applied` entries and `skipped` reasons. Explain that ⌘Z undoes changes; do not wait on `proposal status`.
+  - `true`: report only the actual `applied` entries and `skipped` reasons. Explain that ⌘Z (Ctrl+Z on Windows) undoes changes; do not wait on `proposal status`.
   - Context's `autoApply` predicts this behavior. If it is true but submission returns `autoApplied: false`, the project is closed; changes will apply when it opens. Tell the user before exporting.
 - `subtitles generate` applies directly, like chapters, without user approval; the captions can be undone in the app later. The project doesn't need to be open in the app, and the app doesn't need to be running. If the project has an AI change still waiting for the user's approval, it refuses and explains why, without recognizing speech or changing the project: ask the user to handle that change in Oil Studio first. It also refuses while Oil Studio is busy applying another change; retry once a little later. `transcribe` only prepares a transcript cache.
 - `narration generate / import` saves caption narration directly. Changes to an open project are undoable in one step; offline projects are checked for version compatibility before saving. See [Caption narration](references/narration.md).
@@ -85,13 +101,14 @@ Start and stop recording with the CLI; operate the target with your own computer
 For multi-step web demonstrations that need beat-aligned zooms or analysis cards, use [Web playbooks](references/recording.md#web-playbooks) and `scripts/record_playbook.py`; for multi-segment capture sets, use `scripts/batch_record.py` to overlap serial recording with background post-processing, and `scripts/audit_project.py` for parallel metadata audits and transition contact-strip checks. This workflow controls web pages through the browser automation API only; do not use Computer Use. Captions are off by default; add them only when the user explicitly requests captions.
 **Never record a browser window while an agent controls it**: such browsers draw a control bar, a border, and action captions on the page, and they end up in the video. Use the playbook's isolated stage (the default) for web demonstrations; when you need a signed-in session or several tabs, use the cdp host to connect to a browser the user started. See [Recording](references/recording.md#browser-hosts).
 
-1. If `status` reports `app.running: false`, run `open -a "Oil Studio"`, wait briefly, and check again. When `permissions` is present, check `screenRecording` and `accessibility` before recording; if Accessibility isn't granted, avoid `--perform` and external window resizing or ask the user to grant it first.
+1. If `status` reports `app.running: false`, launch Oil Studio (`open -a "Oil Studio"` on macOS, or from the Start Menu / install path on Windows), wait briefly, and check again. When `permissions` is present on macOS, check `screenRecording` and `accessibility` before recording; if Accessibility isn't granted, avoid `--perform` and external window resizing or ask the user to grant it first.
 2. Prepare the target window's opening state, including login and sizing, before recording.
+   - **Canvas-aspect and readability guard**: Read the target project's `canvasAspect` and `screenFraming` before capturing. Match the capture window or region aspect ratio to the target canvas (for example, capture a `4:3` window for a `4:3` project rather than `16:9` inside `4:3`, which causes double letterboxing and unreadable text), target roughly `1000–1280` logical DIP width on HiDPI displays, and avoid capturing an extra desktop wallpaper border when the project already adds canvas wallpaper/padding. When launching Chrome/Edge for demos, use a clean temp profile or `--disable-session-crashed-bubble` with clean `Preferences` so "Restore pages?" bubbles never appear.
 3. Run `oilstudio record sources`, identify the window by `app` and `title`, and keep its `id`.
-   - Only the user may grant macOS screen-recording access to Oil Studio; never change system settings yourself. Older versions of Oil Studio also ask the user to allow agent recording the first time: the command waits for their answer, so never click that dialog yourself.
+   - Only the user may grant recording access: macOS Screen Recording (and optional Accessibility) permissions in System Settings, or the in-app Agent recording consent prompt on Windows and older macOS builds—never change system settings or click consent dialogs yourself.
    - On `PERMISSION_REQUIRED`, report `message` and `hint`, then stop; they name the missing access, note if a sandbox blocked local access, or say the app needs to be reopened. Resume from this step after the user resolves it.
    - Ask if multiple windows fit. Record only the requested window; choose a display only when explicitly requested.
-4. Optionally run `oilstudio record prepare --source <id> --size 1280x800 --center --activate`; use either `--position X,Y` or `--center`. The same options work on `record start`. Adjusting an external window requires Accessibility access.
+4. Optionally run `oilstudio record prepare --source <id> --size 1280x800 --center --activate`; use either `--position X,Y` or `--center`. The same options work on `record start`. Adjusting an external window on macOS requires Accessibility access.
 5. Run `oilstudio record start --source <id>`. Microphone, camera, and system audio remain off unless explicitly requested with `--microphone`, `--camera`, or `--system-audio`, while **automatic zoom and click ripples stay on by default** to keep demonstrations clear and readable. Newer builds also support capture-time `--default-zoom-level <level>`, `--crop <x,y,w,h>`, `--preset <preset>`, `--directory <folder>`, and opt-out `--no-auto-zoom` / `--no-click-ripple` when explicitly requested (if an older CLI rejects these flags, apply settings or zoom edits after stopping).
    - On `RECORDER_BUSY`, explain that the user is recording and stop.
 6. Operate the target. Waits can be removed later.
@@ -99,7 +116,7 @@ For multi-step web demonstrations that need beat-aligned zooms or analysis cards
    - To point without clicking, use `oilstudio record move` with the same coordinates; add `--perform` to move the real pointer too. See Recording for coordinate conversion.
 7. Run `oilstudio record stop` and keep `path`. To restart a bad take, use `oilstudio record stop --discard`, then return to step 2.
 8. Follow Remove idle time.
-9. Follow Adjust zooms for small text or details; Export video when requested.
+9. **Post-record key-beat visual verification**: `oilstudio audit` checks metadata only. After recording or attaching segments, run `oilstudio frame <project> --output-ms <ms> --out <png>` at each segment boundary and key action beat to visually confirm: (1) the intended target window came to the foreground with crisp, readable text, (2) zero unexpected popups (clipboard permission dialogs, Chrome/Edge "Restore pages?" bubbles, system toasts), and (3) floating controls (such as a recorder bar or HUD) sit unobstructed above subtitles and camera PiP. Follow Adjust zooms for small text or details; Export video when requested.
 10. Report the project path, output duration, and idle time removed.
 
 Do not send `progress` during recording, before a project path exists. Resume progress reporting after stopping.
@@ -113,7 +130,7 @@ A voice-over project comes from Voice-Over Only recording: the main timeline hol
    - If context reports `autoApply: true`, submit Tighten pauses or Fine cut as usual, read context again after it applies, then add pictures.
    - Otherwise write the plan as in Fine cut and run `plan validate`, but **don't submit it yet**. Recording into the project changes it, so a submitted plan still awaiting confirmation would become invalid. Add `--plan <plan-file>` to the following `context`, `record start`, and `frame` commands so they read and place everything on the plan’s cut timeline. A returned `plan.stale: true` only means your recordings changed the project; the projection still works.
 3. Split the narration into picture segments, one sentence or a few consecutive sentences each: what the segment says → which window and which actions → which step happens at which word. Make segments meet end to end: start each one where the previous one ends and record until the next one starts. Conceptual stretches with no demonstrable action still need a picture: record the neighboring segment a little longer and stay on a relevant page instead of leaving a gap. A gap of a fraction of a second between segments is fine; the screen holds the previous clip’s last frame. If you can’t tell which page or feature to show, ask the user; never invent actions. With more than five segments, show the plan to the user first.
-4. Prepare the window for the segment’s opening state (not recorded) and find its `id` with `record sources`.
+4. Prepare the window for the segment’s opening state (not recorded): inspect the voice-over project's `canvasAspect` and `screenFraming` first so the captured window matches the target aspect ratio (targeting `~1000–1280` logical DIP width on HiDPI displays without double letterboxing or an extra desktop wallpaper border), then find its `id` with `record sources`.
 5. Record a segment: `oilstudio record start --source <id> --into <voice-over project> --at-output-ms <output ms where the segment starts> [--plan <plan-file>]`. Don’t add `--microphone`, `--camera`, or `--system-audio`.
    - Recording advances in real time from that moment: N milliseconds after starting is output time `at-output-ms + N`. To make a step happen when a word is spoken, perform it `word outputStartMs − at-output-ms` milliseconds after starting; `durationSourceMs` from `record status` tells you how long you’ve recorded. Report clicks with `record click` as usual.
    - When a step needs time to respond (page loads, animations), start it earlier so the result appears when it’s mentioned.
@@ -121,7 +138,7 @@ A voice-over project comes from Voice-Over Only recording: the main timeline hol
    - **To record a segment again**, add `--replace-until-output-ms <output ms where the segment ends>`. Before the new clip goes in, older clips in `[at-output-ms, that moment)` are cleared, so no tail of an old clip is left behind it; if the new clip is shorter, the rest shows up in `screenGaps`.
    - **With `--plan`, add `--replace-until-output-ms <output ms where the segment ends>` to every segment**: the parts the plan cuts are still in the current project, so without an end, an older clip after this segment would cover the new clip’s end once the plan applies.
    - For web demonstrations, use `attach` and per-action `atMs` in a [web playbook](references/recording.md#web-playbooks); the script waits on the recording clock for each step. `attach.plan` and `attach.replaceUntilOutputMs` map to the two options above.
-6. Check each segment: at the moment its key word is spoken, run `oilstudio frame <voice-over project> --output-ms <ms> --zoom none --text --out <png> [--plan <plan-file>]` and confirm the picture shows what the narration says. If it’s early or late, use `screenClips` in `plan submit` to `move`, `trim`, or `speed` the clip; if it’s wrong, record that segment again as in the previous step. See [Proposal formats](references/proposal-formats.md).
+6. Check each segment visually (`oilstudio audit` checks metadata only): at each segment boundary and key action beat, run `oilstudio frame <voice-over project> --output-ms <ms> --zoom none --text --out <png> [--plan <plan-file>]` to confirm the target window came to foreground with crisp readable text, zero unexpected popups (clipboard prompts, Chrome/Edge "Restore pages?" bubbles, system toasts), unobstructed floating controls above subtitles and camera PiP, and content matching the narration. If it’s early or late, use `screenClips` in `plan submit` to `move`, `trim`, or `speed` the clip; if it’s wrong, record that segment again as in the previous step. See [Proposal formats](references/proposal-formats.md).
 7. When every segment is done, read context again (with `--plan` if you have a draft plan) and confirm `screenGaps` is empty (gaps under 0.5 seconds between segments can be ignored). If a gap remains and someone is speaking in it, record more or record a neighboring segment longer; if it is a wait with no speech, add that part of the voice-over to the cut plan. Submit a `camera` layout only when the user explicitly wants the person full frame somewhere.
 8. With a draft plan, submit it once at the end. Your recordings changed the project, so the plan’s two fingerprints are out of date. Read context into a new file, confirm `utterances` match what you planned from (only your clips were added), then copy the new `projectFingerprint` and `contextFingerprint` into the plan, run `plan validate`, then `plan submit`, and report as in Shared rules. If `utterances` changed, the user edited the project; prepare the plan again. When the user wants a video, export after the plan applies.
 9. Report how many segments you added, which sentences each covers, which waits you cut, and anything the user should check.
@@ -268,7 +285,7 @@ Run `oilstudio subtitles export <project> --out <path.srt>`. Save beside the .oi
 
 ## Export video
 
-Read the export section of [Project settings and export](references/video-settings-and-export.md). Run `oilstudio export <project> --out <path.mp4>`. Unspecified options use the project’s saved export settings. Save beside the project package unless requested otherwise. MP4/GIF, Minimal quality, H.264/HEVC/AV1 codecs, and output time ranges are supported.
+Read the export section of [Project settings and export](references/video-settings-and-export.md). Run `oilstudio export <project> --out <path.mp4>`. Unspecified options use the project’s saved export settings. Save beside the project package unless requested otherwise. MP4/GIF, Minimal quality, codecs (H.264/HEVC/AV1 on macOS; H.264/HEVC and AV1 when an encoder is available on Windows), and output time ranges are supported.
 
 - Add `--subtitles burn` to burn in captions, and `--srt` for a separate SRT file.
 - Ask before overwriting an existing file.
