@@ -6,7 +6,7 @@
 
 # Oil Studio Agent Skill
 
-Let Claude Code, Codex, and other agents record and edit screen recordings with [Oil Studio](https://studio.oiloil.org/en/): cut retakes, slips, and pauses, proofread captions, add chapters, synthesize AI narration, and export the finished video. The agent listens, looks, and decides; Oil Studio does the editing. Editing proposals await review, while caption corrections and chapters apply immediately and can be undone.
+Let Claude Code, Codex, and other agents record and edit screen recordings on **macOS (Apple silicon) and Windows 11 (x64 Beta)** with [Oil Studio](https://studio.oiloil.org/en/) ([Windows 11 overview](https://studio.oiloil.org/en/auto-zoom-screen-recorder-windows/)): cut retakes, slips, and pauses, proofread captions, add chapters, synthesize AI narration, and export 60 fps MP4s. The agent listens, looks, and decides; Oil Studio does the editing. Editing proposals await review, while caption corrections and chapters apply immediately and can be undone. One-time license covers 2 shared devices across Mac and Windows 11, using the same `.oilstudio` project format.
 
 ## Try it
 
@@ -41,7 +41,7 @@ Proofread this project’s captions, translate them into English, and export an 
 
 ## Get started
 
-**Requirements:** macOS (Apple silicon, macOS 15 or later) or Windows (Windows 10/11), and Oil Studio ([website](https://studio.oiloil.org/en/) · [macOS download](https://download.oiloil.org/studio/OilStudio.dmg) · `brew install --cask oil-oil/tap/oil-studio`) at or above `metadata.minAppVersion` in [SKILL.en.md](oil-studio/en/SKILL.en.md).
+**Requirements:** macOS (Apple silicon, macOS 15 or later) or Windows 11 (64-bit x64 Beta; Windows 10 and Windows ARM64 are not supported yet), and Oil Studio ([website](https://studio.oiloil.org/en/) · [macOS download](https://download.oiloil.org/studio/OilStudio.dmg) · [Windows Beta download](https://download.oiloil.org/studio/OilStudio-Windows-x64-setup.exe) · `brew install --cask oil-oil/tap/oil-studio`) at or above `metadata.minAppVersion` in [SKILL.en.md](oil-studio/en/SKILL.en.md).
 
 **Recommended: install from the app (macOS website edition & Windows).** In Oil Studio, open Settings › AI Agent and click Install. The app installs the Skill and the `oilstudio` command-line tool (on Windows, to `%USERPROFILE%\.local\bin\oilstudio.exe`), and keeps both up to date with the app.
 
