@@ -6,9 +6,9 @@
 
 # Oil Studio Agent Skill
 
-Let Claude Code, Codex, and other agents record and edit screen recordings with [Oil Studio](https://studio.oiloil.org/en/): cut retakes, slips, and pauses, proofread captions, add chapters, synthesize AI narration, and export the finished video. The agent listens, looks, and decides; Oil Studio does the editing. Editing proposals await review, while caption corrections and chapters apply immediately and can be undone.
+Let Claude Code, Codex, and other agents record and edit screen recordings on **macOS (Apple silicon) and Windows 11 (x64 Beta)** with [Oil Studio](https://studio.oiloil.org/en/) ([Windows 11 overview](https://studio.oiloil.org/en/auto-zoom-screen-recorder-windows/)): cut retakes, slips, and pauses, proofread captions, add chapters, synthesize AI narration, and export 60 fps MP4s. The agent listens, looks, and decides; Oil Studio does the editing. Editing proposals await review, while caption corrections and chapters apply immediately and can be undone. One-time license covers 2 shared devices across Mac and Windows 11, using the same `.oilstudio` project format.
 
-> **中文简介：** 让 Claude Code、Codex 等 AI Agent 调用 macOS 与 Windows 跨平台录屏与剪辑工具 [Oil Studio](https://studio.oiloil.org) 自动录制应用演示、按文字稿精剪重说与口误、收紧停顿、校对并翻译字幕、生成章节与 AI 配音，并导出 60 fps 成片。详见下方[简体中文说明](#简体中文)。
+> **中文简介：** 让 Claude Code、Codex 等 AI Agent 调用支持 **macOS（Apple 芯片）与 Windows 11（x64 Beta）** 的跨平台原生录屏与剪辑工具 [Oil Studio](https://studio.oiloil.org)（[Windows 专题页](https://studio.oiloil.org/auto-zoom-screen-recorder-windows/)）自动录制应用演示、按文字稿精剪重说与口误、收紧停顿、校对并翻译字幕、生成章节与 AI 配音，并导出 60 fps 成片。1 份买断授权支持 2 台设备（Mac 与 Windows 互通，共用 `.oilstudio` 工程格式）。详见下方[简体中文说明](#简体中文)。
 
 ## Try it
 
@@ -43,7 +43,7 @@ Proofread this project’s captions, translate them into English, and export an 
 
 ## Get started
 
-**Requirements:** macOS (Apple silicon, macOS 15 or later) or Windows (Windows 10/11), and Oil Studio ([website](https://studio.oiloil.org/en/) · [macOS download](https://download.oiloil.org/studio/OilStudio.dmg) · `brew install --cask oil-oil/tap/oil-studio`) at or above `metadata.minAppVersion` in [SKILL.en.md](oil-studio/en/SKILL.en.md).
+**Requirements:** macOS (Apple silicon, macOS 15 or later) or Windows 11 (64-bit x64 Beta; Windows 10 and Windows ARM64 are not supported yet), and Oil Studio ([website](https://studio.oiloil.org/en/) · [macOS download](https://download.oiloil.org/studio/OilStudio.dmg) · [Windows Beta download](https://download.oiloil.org/studio/OilStudio-Windows-x64-setup.exe) · `brew install --cask oil-oil/tap/oil-studio`) at or above `metadata.minAppVersion` in [SKILL.en.md](oil-studio/en/SKILL.en.md).
 
 **Recommended: install from the app (macOS website edition & Windows).** In Oil Studio, open Settings › AI Agent and click Install. The app installs the Skill and the `oilstudio` command-line tool (on Windows, to `%USERPROFILE%\.local\bin\oilstudio.exe`), and keeps both up to date with the app.
 
@@ -122,7 +122,7 @@ The Skill is open source under the [MIT License](LICENSE). The Oil Studio app is
   <img src="./assets/readme/hero.png" width="100%" alt="oil-studio：对 Agent 说一句话，它用 Oil Studio 删掉录屏里的重说、停顿和口误，交给你在 App 里应用">
 </p>
 
-让 Claude Code、Codex 等 Agent 用 [Oil Studio](https://studio.oiloil.org) 录制和精剪录屏：删掉重说、口误和停顿，校对字幕，生成章节与 AI 配音，再导出成片。Agent 负责听、看和判断，Oil Studio 负责执行；剪辑方案由你在 App 里确认，字幕校对和章节直接生效并可撤销。
+让 Claude Code、Codex 等 Agent 用支持 **macOS（Apple 芯片）与 Windows 11（x64 Beta）** 的 [Oil Studio](https://studio.oiloil.org)（[Windows 自动缩放专题](https://studio.oiloil.org/auto-zoom-screen-recorder-windows/)）录制和精剪录屏：删掉重说、口误和停顿，校对字幕，生成章节与 AI 配音，再导出成片。Agent 负责听、看和判断，Oil Studio 负责执行；剪辑方案由你在 App 里确认，字幕校对和章节直接生效并可撤销。Mac 与 Windows 共用 `.oilstudio` 工程格式，1 份买断激活码覆盖 2 台设备。
 
 ## 试一句
 
@@ -151,7 +151,7 @@ The Skill is open source under the [MIT License](LICENSE). The Oil Studio app is
 
 ## 开始使用
 
-**需要：** macOS（Apple 芯片，macOS 15 及以上）或 Windows（Windows 10/11），以及 Oil Studio（[官网](https://studio.oiloil.org) · [macOS 下载](https://download.oiloil.org/studio/OilStudio.dmg)），版本不低于 [SKILL.md](oil-studio/SKILL.md) 中的 `metadata.minAppVersion`。
+**需要：** macOS（Apple 芯片，macOS 15 及以上）或 Windows 11（64 位 x64 Beta 版，暂不支持 Windows 10 与 ARM64），以及 Oil Studio（[官网](https://studio.oiloil.org) · [macOS 下载](https://download.oiloil.org/studio/OilStudio.dmg) · [Windows Beta 下载](https://download.oiloil.org/studio/OilStudio-Windows-x64-setup.exe)），版本不低于 [SKILL.md](oil-studio/SKILL.md) 中的 `metadata.minAppVersion`。
 
 **推荐：由 App 安装（macOS 官网版与 Windows 版）。** 打开 Oil Studio「设置 › AI Agent」，点“安装”。App 会安装 Skill 和命令行 `oilstudio`（Windows 安装到 `%USERPROFILE%\.local\bin\oilstudio.exe`），并随 App 一起更新。
 
