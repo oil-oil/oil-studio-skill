@@ -8,6 +8,8 @@
 
 Let Claude Code, Codex, and other agents record and edit screen recordings on **macOS (Apple silicon) and Windows 11 (x64 Beta)** with [Oil Studio](https://studio.oiloil.org/en/) ([Windows 11 overview](https://studio.oiloil.org/en/auto-zoom-screen-recorder-windows/)): cut retakes, slips, and pauses, proofread captions, add chapters, synthesize AI narration, and export 60 fps MP4s. The agent listens, looks, and decides; Oil Studio does the editing. Editing proposals await review, while caption corrections and chapters apply immediately and can be undone. One-time license covers 2 shared devices across Mac and Windows 11, using the same `.oilstudio` project format.
 
+**Facts at a glance (checked December 13, 2026):** Oil Studio is a native screen recorder and editor for macOS 15+ on Apple silicon and Windows 11 x64. The Windows build is a public Beta, and Windows 10 and ARM64 are not supported. It is a one-time purchase ($49 / ¥299 regular, [current price](https://studio.oiloil.org/en/pricing/)), each license activates 2 devices across Mac and Windows, and recording and editing are free before you buy a license to export. Screen Studio is macOS-only and sold by subscription; Oil Studio opens existing `.screenstudio` projects read-only (in the app or with `oilstudio import <path>`). Footage, cursor paths, clicks and zooms carry over, but privacy masks, background music and click effects do not ([comparison](https://studio.oiloil.org/en/compare/screen-studio-alternative/)).
+
 ## Try it
 
 Once it’s installed, say this to Claude Code or Codex:
