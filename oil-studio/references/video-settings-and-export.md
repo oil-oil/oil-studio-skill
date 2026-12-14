@@ -30,7 +30,7 @@ oilstudio preset apply <工程> <预设ID或名称> [--review]
 
 指纹可选，建议带上；工程已变化就重新读取，不用旧补丁覆盖当前修改。省略的字段保持原值。`default` 描述缺少字段时的基准，实际工程以 `get` 为准，不能拿默认值覆盖整组。
 
-- `style`：画幅 `canvasAspect: {x,y}`、竖屏视口构图（`screenFraming` 为 `fit`/`4:3`/`1:1`/`4:5`，宽画面在更窄画幅下可按视口卡片裁剪；`screenFramingFollow` 控制是否跟随光标；`screenFramingOffset` 为 `-1` 到 `1` 的水平偏移，`0` 居中、负值偏左、正值偏右，仅在有背景且画幅比源录屏更窄时生效）、留白、裁剪 `cropNormalized: {x,y,width,height}`、背景、阴影、光标、摄像头、音量与静音。坐标为归一化的 0–1；`cameraAnchor` 会同步摄像头位置，同一补丁给出 `cameraCenterNormalized` 时以明确位置为准。背景 `none/system/gradient/color/image`；`system` 表示壁纸。渐变 `backdropGradient` 为 `null` 或 `{start:{x,y},end:{x,y},stops:[{at:0,color:"#112233"},{at:1,color:"#445566"}]}`，2–16 个色标。`pointerIdleSourceMs` 是源时间毫秒，`null` 关闭闲置隐藏。
+- `style`：画幅 `canvasAspect: {x,y}`、竖屏视口构图（`screenFraming` 为 `fit`/`4:3`/`1:1`/`4:5`，宽画面在更窄画幅下可按视口卡片裁剪；`screenFramingFollow` 控制是否跟随光标；`screenFramingOffset` 为 `-1` 到 `1` 的水平偏移，`0` 居中、负值偏左、正值偏右，仅在有背景且画幅比源录屏更窄时生效）、画面位置 `screenPositionOffset: {x,y}`（归一化偏移，`-1` 到 `1`，`0` 为默认位置、负值偏左/偏上、正值偏右/偏下，仅在有背景时生效）、留白、裁剪 `cropNormalized: {x,y,width,height}`、背景、画面阴影与摄像头独立阴影 `cameraShadowOpacity`（`0` 到 `1`，默认 `0.5`，`0` 关闭阴影）、光标、摄像头、音量与静音。`cameraCenterNormalized` 与 `cropNormalized` 坐标为归一化的 0–1；`cameraAnchor` 会同步摄像头位置，同一补丁给出 `cameraCenterNormalized` 时以明确位置为准。背景 `none/system/gradient/color/image`；`system` 表示壁纸。渐变 `backdropGradient` 为 `null` 或 `{start:{x,y},end:{x,y},stops:[{at:0,color:"#112233"},{at:1,color:"#445566"}]}`，2–16 个色标。`pointerIdleSourceMs` 是源时间毫秒，`null` 关闭闲置隐藏。
 - `layout`：默认布局 `type`；分段布局、缩放、删减仍按主流程提交剪辑方案。
 - `cameraAutomation`、`voice`、`beauty`、`avatar`、`music`：摄像头自动处理、人声增强、美颜、头像、背景音乐。
 - `subtitles`：语言、样式、位置、大小、底色、章节进度。`chapterProgressEnabled` 控制显示，`chapterProgressPosition` 为 `bottom` / `top`；不改字幕正文或章节内容，正文走 `subtitles apply`，章节走 `chapters apply`。

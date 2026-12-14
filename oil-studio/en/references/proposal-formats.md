@@ -7,7 +7,7 @@ Return to [SKILL.md](../SKILL.en.md). Validate cut, zoom, layout, overlay, and r
 - [Cut plan](#cut-plan-plan-validate--plan-submit)
 - [Clip range](#clip-range-clip)
 - [Filler coverage check](#filler-coverage-check)
-- [Zooms](#zooms-zooms)
+- [Zooms](#zooms-zooms) · [3D tilt](#3d-tilt) · [Loupes and spotlights](#loupes-and-spotlights)
 - [Titles, images, and B-roll](#titles-images-and-b-roll-overlays)
 - [Redactions](#redactions-redactions)
 - [Layouts](#layouts-layouts)
@@ -141,6 +141,51 @@ Plans may contain any combination of `decisions`, `zooms`, and `layouts`.
 
 At most one update/remove per zoom ID in one plan; ordering duplicate operations must not change the outcome.
 
+### 3D tilt
+
+Use `oilstudio status` and `oilstudio context <project> --out <file>`. Tilt, loupes and spotlights require Oil Studio 0.3.74 on macOS or 0.3.74-beta.1 on Windows. Require `capabilities.zoomTilt` to be true on Windows. macOS 0.3.74 omits this flag. Skip tilt if explicitly disabled, if the app version is unknown or if an existing target lacks `tiltPreset`.
+
+Put the following fields directly on a `zooms` add or update. Use `display` = `full` when switching from a loupe. Copy the actual ID from context. Only send `level` with the action and ID for a magnification-only change.
+
+| `tiltPreset` | Default `tiltPitch` / `tiltYaw` in degrees |
+| --- | --- |
+| `follow` | +3 / 8, with yaw a nonnegative amplitude |
+| `left` | +2 / −10 |
+| `right` | +2 / +10 |
+| `rise` | +8 / 0 |
+| `off` | Disable tilt. Omit the other three tilt fields. |
+
+`tiltDof` ranges from 0 (sharp throughout) to 1, default 0.30. Omitted overrides survive updates. Set both angles when switching to exact preset values. Use a subtle tilt for a product reveal, and reduce depth of field if small text gets soft.
+
+**Released limits**. Each axis is −15° to +15° (Follow yaw 0–15°). The combined angle must be at most 18°. For example, 15°/−10° passes and 15°/−10.1° fails. This example updates one existing zoom.
+
+```json
+{"zooms":[{"action":"update","id":"z7","tiltPreset":"left","tiltPitch":2,"tiltYaw":-10,"tiltDof":0.30}]}
+```
+
+**Next client only**. Bold and the 25° range require the first release after 0.3.74 (Windows 0.3.74-beta.1) that explicitly includes them. Its version number has not been announced. Check `app.version` and run `oilstudio --help`. Find the entry in `commands` whose `command` is `plan validate`. Only use the new range with an updated client if its `purpose` lists both limits as 25°. Otherwise keep the released limits and explain when an upgrade is needed. The new range is ±25° per axis (Follow yaw 0–25°), with a combined maximum of 25°. For a pure 25° rise, set yaw to 0. Bold uses `left` with explicit angles. Do not send `strong` or `bold` as a preset.
+
+```json
+{"zooms":[{"action":"update","id":"z7","tiltPreset":"left","tiltPitch":20,"tiltYaw":-9,"tiltDof":0.30}]}
+```
+
+Use only one example per target. Add the current plan header and fingerprints, then run `oilstudio plan validate <plan> --compact`. Never submit rejected items.
+
+### Loupes and spotlights
+
+Run `oilstudio status`. Only propose a loupe when `capabilities.zoomLoupe` is true and a spotlight when `capabilities.spotlight` is true. If a flag is missing or false, preserve existing fields and skip that feature. Keep redactions on sensitive content. Spotlights provide no privacy protection.
+
+Check zoom `display` in context. Omit other settings for a `level` change. In `loupe` mode, `loupeSize` is 0.18–0.40 of the shorter canvas dimension (default 0.26). `loupeShape` is rounded by default or circle. Use the existing level, mode and target. A lens pauses tilt. Do not propose enabling both. Set `display` to `full` to remove the lens and restore saved tilt.
+
+Use a separate `spotlights` array. Overlap is allowed. Omit id on add. Use the context id once per plan on update or remove. Patch only changed fields. Send an empty track to clear keyframes. Use a visible positive source interval within the recording and a single scene, specifying sceneIndex when needed. The normalized screen region must have positive area and fit within 0–1. Use rounded (default) or ellipse for shape, 0–0.8 for `dim` (default 0.28), 0–0.12 for `feather` (default 0.025) and a boolean for `blur` (default false). Use `disabled` to temporarily hide a spotlight. Each track entry includes sourceMs, region and optional confidence (0–1). Times must strictly increase within the interval, including the end. Supply the current fingerprints and version with this fragment.
+
+```json
+{
+  "zooms": [{"action":"update","id":"z7","display":"loupe","loupeSize":0.26,"loupeShape":"rounded"}],
+  "spotlights": [{"action":"add","sourceStartMs":5000,"sourceEndMs":8000,"region":{"x":0.17,"y":0.21,"width":0.25,"height":0.18},"dim":0.28,"feather":0.025,"blur":false}]
+}
+```
+
 ## Titles, images, and B-roll (`overlays`)
 
 A plan may combine `decisions`, `zooms`, `layouts`, `overlays`, and `redactions`. `overlays` and `redactions` are top-level arrays. Proposal fields are flat; do not copy the nested `content` shape returned by `context.overlays`.
@@ -164,17 +209,24 @@ A plan may combine `decisions`, `zooms`, `layouts`, `overlays`, and `redactions`
 ]
 ```
 
+For a replacement video, substitute the actual absolute path and times in this example. Check the original audio level before submitting.
+
+```json
+{"overlays":[{"action":"add","id":"demo-broll-1","kind":"video","layer":"screen","sourcePath":"/absolute/local/path/demo.mp4","anchorSourceMs":500,"durationOutputMs":1500,"media":{"inMs":0,"volume":0,"loop":false}}]}
+```
+
 | Field | Values and rules |
 | --- | --- |
 | `action`, `id` | `add`, `update`, or `remove`; every item needs a unique, nonempty `id`. An add ID must not conflict with the project. An update/remove ID must match exactly one existing item. Remove needs only `action` and `id`. |
-| `kind` | `text` or `image`, at the top level of the item. |
+| `kind` | `text`, `image`, or `video`, at the top level of the item. `video` is only allowed for `layer: "screen"` B-roll replacements. |
 | `text`, `template` | Text items require `text`. Optional `template` is `title` or `label`. Text can only use the `float` layer; omit `layer` to use float, or specify `float` explicitly. |
-| `sourcePath`, `file` | Image items need one: `sourcePath` is an absolute local image path; `file` is an existing filename in the project's `assets/overlays/`. Do not include a directory path in `file`. |
-| `layer` | Required for images: `float` overlays the recording; `screen` replaces the recorded picture. |
-| `anchorSourceMs`, `durationOutputMs` | Required for text and image. The anchor uses source-time milliseconds; display duration uses output-time milliseconds. |
+| `sourcePath`, `file` | Image and video items need one: `sourcePath` is an absolute local image or video (MP4/MOV/M4V) path; `file` is an existing filename in the project's `assets/overlays/`. Do not include a directory path in `file`. |
+| `layer` | Required for images: `float` overlays the recording; `screen` replaces the recorded picture. Video is always `screen` (defaults to `screen` if omitted). |
+| `media` | Optional for `video`: `{inMs, volume, loop}`. `inMs` is the source media start offset in ms (from 0 up to but excluding the media duration, default 0); `volume` is linear audio gain 0–2 (default 0, muted); `loop` defaults to `false`. |
+| `anchorSourceMs`, `durationOutputMs` | Required for text, image, and video. The anchor uses source-time milliseconds; display duration uses output-time milliseconds (at least 100 ms). |
 | `frame` | Optional float placement and size. Coordinates are normalized canvas center points: images use `{x,y,width}` and text uses `{x,y,fontSize}`. Explicit values are 0–1; `width` / `fontSize` must be greater than 0. Defaults are centered images at width 0.25 and text size 0.055. |
-| `opacity` | Optional float opacity from 0 to 1. Screen images reject explicit `opacity`; use `enter` / `exit` for no effect or a dissolve transition. |
-| `fit`, `focus` | For `screen` images only. `fit` is `fill` or `fit`; `focus` is normalized `{x,y}` from 0 to 1. |
+| `opacity` | Optional float opacity from 0 to 1. Screen images and videos reject explicit `opacity`; use `enter` / `exit` for no effect or a dissolve transition. |
+| `fit`, `focus` | For `screen` images and videos only. `fit` is `fill` or `fit`; `focus` is normalized `{x,y}` from 0 to 1. |
 | `enter`, `exit` | Optional `{style,durationMs}`. Float styles: `none`, `fade`, `pop`, or `rise`; screen replacement styles: `none` or `dissolve`. Defaults are `pop`/300 ms and `fade`/250 ms for floats, or `dissolve`/300 ms for screen replacements. |
 
 An update sends only changed fields; the app merges them into the existing item and preserves omitted and unknown project fields. Adds need the required fields for their kind. An image at `sourcePath` is imported into `assets/overlays/` only when the accepted change is applied and is deduplicated by SHA-256. `plan validate` is read-only and does not write the project or import the image. After applying, check the plan receipt's actual `applied` and `skipped` entries, then inspect key frames with `frame --text`; export and recheck the final picture when a video is requested.
@@ -208,7 +260,7 @@ Updates merge only the supplied fields; the resulting item must retain valid tim
 
 ## Layouts (`layouts`)
 
-Only for projects with a camera. This is the sole proposal section using **pre-submission output-time milliseconds**. Read existing segments from context's `layouts`.
+Only for a recorded camera. Use **pre-submission output-time milliseconds**. For an imported presenter, follow [Portrait and B-roll](../SKILL.en.md#portrait-and-b-roll) in the editor. The CLI cannot add, edit or remove portrait video segments. Read existing segments from context's `layouts`.
 
 ```json
 "layouts": [
@@ -253,9 +305,9 @@ Only for voice-over projects (`voiceOver` is true in context). These entries adj
 {"ok": true, "proposalId": "…", "autoApplied": true, "applied": [0, 1, 3], "skipped": [{"index": 2, "reason": "You changed this zoom"}]}
 ```
 
-`autoApplied: false` awaits approval; use `proposal status <proposalId> --wait`. With true, only `applied` entries have changed; `skipped` entries have not.
+`autoApplied: false` awaits approval; use `proposal status <proposalId> --wait`. With true, only `applied` entries have changed; `skipped` entries have not. Index entries in order across `decisions`, `zooms`, `layouts`, `overlays`, `redactions`, `screenClips`, the optional `clip` and `spotlights`.
 
-Receipt indexes follow the items in the same plan: `decisions`, `zooms`, `layouts`, `overlays`, then `redactions`. Check each item. Applied changes can be undone in Oil Studio with ⌘Z.
+Check each item. Undo in Oil Studio with ⌘Z or Ctrl+Z.
 
 ## Caption edits (`subtitles apply`)
 

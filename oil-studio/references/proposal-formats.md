@@ -7,7 +7,7 @@
 - [精剪方案](#精剪方案-plan-validate--plan-submit)
 - [片段范围](#片段范围-clip)
 - [口头禅覆盖检查](#口头禅覆盖检查)
-- [缩放](#方案里的缩放-zooms)
+- [缩放](#方案里的缩放-zooms) · [3D 倾斜](#3d-倾斜) · [放大镜与聚光灯](#放大镜与聚光灯)
 - [布局](#方案里的布局-layouts)
 - [标题、图片与 B-roll](#方案里的标题图片与-b-roll-overlays)
 - [打码](#方案里的打码-redactions)
@@ -141,9 +141,54 @@ python3 -B <Skill目录>/scripts/check_filler_coverage.py --context <当前conte
 
 同一缩放 `id` 在一份方案里最多出现一条 `update` 或 `remove`，避免重复操作的先后顺序改变最终结果。
 
+### 3D 倾斜
+
+先运行 `oilstudio status` 和 `oilstudio context <工程> --out <文件>`。倾斜、放大镜、聚光灯最低要求 macOS 客户端 0.3.74 或 Windows 客户端 0.3.74-beta.1。Windows 需要 `capabilities.zoomTilt` 为 true。macOS 0.3.74 省略此标记。明确为 false、无法核实客户端版本或已有目标缺少 `tiltPreset` 时跳过倾斜。
+
+在 `zooms` 的 add 或 update 条目中直接填写下列字段。从放大镜切回时设 `display` 为 `full`。示例中的 id 要换成 context 里的真实值。只改倍率时，除 action 和 id 外只传 `level`。
+
+| `tiltPreset` | 默认 `tiltPitch` / `tiltYaw`（度） |
+| --- | --- |
+| `follow` 跟焦 | +3 / 8，左右角表示非负幅度 |
+| `left` 左倾 | +2 / −10 |
+| `right` 右倾 | +2 / +10 |
+| `rise` 仰视 | +8 / 0 |
+| `off` 关闭 | 省略其余三个倾斜字段 |
+
+景深 `tiltDof` 取 0–1，默认 0.30，0 表示全画面清晰。更新时省略的自定义值会保留，切换到指定预设角度时要明确填写两轴。产品展示可轻微倾斜，远处小字变糊时先降低景深。
+
+**已发布版本**。单轴 −15° 至 +15°（跟焦左右幅度 0–15°），合成角不超过 18°。例如 15°/−10° 通过，15°/−10.1° 被拒绝。下面的片段修改一个已有缩放。
+
+```json
+{"zooms":[{"action":"update","id":"z7","tiltPreset":"left","tiltPitch":2,"tiltYaw":-10,"tiltDof":0.30}]}
+```
+
+**仅限后续客户端**。强倾斜和 25° 上限最低需要 0.3.74（Windows 0.3.74-beta.1）之后首个明确包含这两项的发行版，具体版本号尚未公布。核对 `app.version`，再用 `oilstudio --help` 查看 `commands` 中 `command` 为 `plan validate` 的 `purpose`。只有客户端已升级且帮助明确列出两项上限均为 25° 时才用新范围。否则沿用已发布范围，遇到超限需求说明需要升级。新范围为单轴 ±25°（跟焦左右幅度 0–25°），合成角最大 25°。纯仰视 25° 时左右角要设为 0。强倾斜使用 `left` 加自定义角度，不要传 `strong` 或 `bold`。
+
+```json
+{"zooms":[{"action":"update","id":"z7","tiltPreset":"left","tiltPitch":20,"tiltYaw":-9,"tiltDof":0.30}]}
+```
+
+同一目标只选一个示例。补齐方案头和当前指纹后运行 `oilstudio plan validate <方案文件> --compact`，有拒绝项时不要提交。
+
+### 放大镜与聚光灯
+
+运行 `oilstudio status`。只有 `capabilities.zoomLoupe` 或 `capabilities.spotlight` 明确为 true 时才可分别提议放大镜或聚光灯。缺失或为 false 时保留现有字段，跳过对应功能。聚光灯不能保护隐私，敏感内容仍需打码。
+
+先核对 context 里缩放的 `display`。只改 `level` 时省略其他设置。切换到 `loupe` 后，`loupeSize` 是画布短边的 0.18–0.40 倍，默认 0.26，`loupeShape` 默认 rounded，也可选 circle。沿用缩放的倍率、跟随和目标。镜片停用倾斜，不能同时提议启用倾斜。显式设为 `full` 可移除镜片并恢复保存的倾斜。
+
+`spotlights` 是独立数组，允许重叠。新增用 add，不传 id。update 和 remove 按 context 的 id 操作，每盏灯每份方案限一次。只改指定字段，清轨迹传空数组。正长源时段须在录屏范围内且可见，不跨场景，必要时传 sceneIndex。region 为录屏归一化正面积矩形，须完整落在 0–1 内。shape 为 rounded（默认）或 ellipse，`dim` 限 0–0.8（默认 0.28），`feather` 限 0–0.12（默认 0.025），`blur` 为布尔值（默认 false）。可用 `disabled` 暂时隐藏聚光灯。track 逐帧含 sourceMs、region 和可选的 confidence（0–1），时间在片段内严格递增，允许结束点。以下片段需补齐当前指纹和版本。
+
+```json
+{
+  "zooms": [{"action":"update","id":"z7","display":"loupe","loupeSize":0.26,"loupeShape":"rounded"}],
+  "spotlights": [{"action":"add","sourceStartMs":5000,"sourceEndMs":8000,"region":{"x":0.17,"y":0.21,"width":0.25,"height":0.18},"dim":0.28,"feather":0.025,"blur":false}]
+}
+```
+
 ## 方案里的布局（`layouts`）
 
-只用于有摄像头的工程。时间用提交前的**成片时间**毫秒（这是唯一用成片时间的地方），从 context 的 `layouts` 读取现有分段。
+只用于已录制的摄像头。导入的人像视频请按[人像轨与替换画面](../SKILL.md#人像轨与替换画面)在编辑器操作，CLI 无法增删或修改人像视频段。时间用提交前的**成片时间**毫秒，从 context 的 `layouts` 读取现有分段。
 
 ```json
 "layouts": [
@@ -183,17 +228,24 @@ python3 -B <Skill目录>/scripts/check_filler_coverage.py --context <当前conte
 ]
 ```
 
+替换画面使用视频时，按下例换成本机绝对路径和实际时间。提交前核对视频原声音量。
+
+```json
+{"overlays":[{"action":"add","id":"demo-broll-1","kind":"video","layer":"screen","sourcePath":"/absolute/local/path/demo.mp4","anchorSourceMs":500,"durationOutputMs":1500,"media":{"inMs":0,"volume":0,"loop":false}}]}
+```
+
 | 字段 | 取值与规则 |
 | --- | --- |
 | `action`、`id` | `add`、`update`、`remove`；每项都要有唯一且非空的 `id`。`add` 的 id 不得与工程中已有 id 冲突；`update` / `remove` 的 id 必须在工程中唯一命中。`remove` 只需 `action` 与 `id`。 |
-| `kind` | `text` 或 `image`，直接写在条目顶层。 |
+| `kind` | `text`、`image` 或 `video`，直接写在条目顶层。`video` 仅用于 `layer: "screen"` 替换画面。 |
 | `text`、`template` | `text` 类型必填 `text`；可选 `template` 为 `title` 或 `label`。文字只放在 `float` 层；`layer` 省略时默认为 `float`，显式填写也只能是 `float`。 |
-| `sourcePath`、`file` | `image` 类型二选一：`sourcePath` 是本机图片的绝对路径；`file` 是工程 `assets/overlays/` 中已存在的文件名。不要在 `file` 中写目录路径。 |
-| `layer` | 图片必填，取 `float`（浮在录屏上）或 `screen`（替换录屏画面）。 |
-| `anchorSourceMs`、`durationOutputMs` | 图片与文字都必填。锚点是源时间毫秒；显示时长是成片时间毫秒。 |
+| `sourcePath`、`file` | `image` / `video` 类型二选一：`sourcePath` 是本机图片或视频（MP4/MOV/M4V）的绝对路径；`file` 是工程 `assets/overlays/` 中已存在的文件名。不要在 `file` 中写目录路径。 |
+| `layer` | 图片必填，取 `float`（浮在录屏上）或 `screen`（替换录屏画面）；视频固定为 `screen`（可省略，默认 `screen`）。 |
+| `media` | 仅 `video` 可选：`{inMs, volume, loop}`。`inMs` 为素材起点毫秒（从 0 开始，小于素材时长，缺省 0）；`volume` 为原声音量 0–2（缺省 0 即静音）；`loop` 默认 `false`。 |
+| `anchorSourceMs`、`durationOutputMs` | 文字、图片与视频都必填。锚点是源时间毫秒；显示时长是成片时间毫秒，至少 100 毫秒。 |
 | `frame` | 可选的浮层位置与大小，坐标是画布归一化中心点：图片用 `{x,y,width}`，文字用 `{x,y,fontSize}`；显式值均为 0–1，`width` / `fontSize` 必须大于 0。缺省图片位置为中心且宽度为 0.25；文字字号为 0.055。 |
-| `opacity` | 仅浮层可选，不透明度 0–1；`screen` 图片不接受显式 `opacity`，用 `enter` / `exit` 设置无效果或溶解过渡。 |
-| `fit`、`focus` | 仅 `screen` 图片使用。`fit` 为 `fill` 或 `fit`；`focus` 为归一化 `{x,y}`，范围 0–1。 |
+| `opacity` | 仅浮层可选，不透明度 0–1；`screen` 图片与视频不接受显式 `opacity`，用 `enter` / `exit` 设置无效果或溶解过渡。 |
+| `fit`、`focus` | 仅 `screen` 图片与视频使用。`fit` 为 `fill` 或 `fit`；`focus` 为归一化 `{x,y}`，范围 0–1。 |
 | `enter`、`exit` | 可选 `{style,durationMs}`。浮层 `style` 为 `none`、`fade`、`pop` 或 `rise`；替换画面为 `none` 或 `dissolve`。缺省时浮层进入用 `pop`/300 ms、退出用 `fade`/250 ms；替换画面均为 `dissolve`/300 ms。 |
 
 `update` 只传需要改变的字段，按字段合并并保留未提供字段与未知工程字段；新增项要提供对应类型的必需信息。`sourcePath` 图片只有在应用被接受时才导入 `assets/overlays/`，以 SHA-256 去重。`plan validate` 只读校验，不写工程或导入图片。应用之后核对 plan 回执的实际 `applied` / `skipped` 项，并用 `frame --text` 检查关键时刻；需要交付成片时导出并复核最终画面。
@@ -256,7 +308,7 @@ python3 -B <Skill目录>/scripts/check_filler_coverage.py --context <当前conte
 - `autoApplied: false`：提案在等用户确认，用 `proposal status <proposalId> --wait` 等结果。
 - `autoApplied: true`：`applied` 里的条目已经生效，`skipped` 里的没有应用。
 
-`applied`、`skipped` 的索引按同一个 plan 的顺序编号：`decisions`、`zooms`、`layouts`、`overlays`、`redactions` 依次排列。核对每一项后，已生效的修改可在 Oil Studio 里用 ⌘Z 撤销。
+`applied`、`skipped` 的索引按同一个 plan 的顺序编号：`decisions`、`zooms`、`layouts`、`overlays`、`redactions`、`screenClips`、可选的 `clip`、`spotlights` 依次排列。核对每一项后，已生效的修改可在 Oil Studio 里用 ⌘Z 或 Ctrl+Z 撤销。
 
 ## 字幕修改（`subtitles apply`）
 
