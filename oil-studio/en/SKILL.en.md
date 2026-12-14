@@ -1,9 +1,9 @@
 ---
 name: oil-studio
-description: "Record and edit local macOS and Windows Oil Studio projects: demos, fine cuts, zooms, overlays, redactions, captions, chapters, narration, and MP4/MOV/M4V clip import. 用 Oil Studio 录制与剪辑本机录屏工程、导入视频切片段与导出成片；提到 Oil Studio 或录屏工程时使用，不用于普通视频快剪或直接修改工程包文件。"
+description: "Record and edit local macOS and Windows Oil Studio projects: demos, fine cuts, 3D tilt, loupes, spotlights, portrait layouts, B-roll, overlays, redactions, captions, chapters, narration, and MP4/MOV/M4V clip import. 用 Oil Studio 录制与剪辑本机录屏工程、调整 3D 倾斜、放大镜、聚光灯、人像轨和替换画面、导入视频切片段与导出成片；提到 Oil Studio 或录屏工程时使用，不用于普通视频快剪或直接修改工程包文件。"
 metadata:
-  version: 0.16.0
-  minAppVersion: 0.3.25
+  version: 0.17.0
+  minAppVersion: 0.3.74
 ---
 
 # Oil Studio
@@ -20,7 +20,7 @@ Branch by platform at entry; the rest of the editing, captioning, proposal, and 
 
 | Platform difference | macOS | Windows |
 | --- | --- | --- |
-| Version check | `OILSTUDIO_SKILL_VERSION=0.16.0 oilstudio status` | PowerShell: `$env:OILSTUDIO_SKILL_VERSION='0.16.0'; oilstudio status` |
+| Version check | `OILSTUDIO_SKILL_VERSION=0.17.0 oilstudio status` | PowerShell: `$env:OILSTUDIO_SKILL_VERSION='0.17.0'; oilstudio status` |
 | Missing CLI install | `curl -fsSL https://studio.oiloil.org/agent/install.sh \| sh` or Settings › AI Agent → Install | Settings › AI Agent → Install (installs to `%USERPROFILE%\.local\bin\oilstudio.exe`) |
 | Launch app | `open -a "Oil Studio"` | Start Menu or install path (`Oil Studio`) |
 | Run bundled Python scripts | `python3 -B "<skill-dir>/scripts/..."` | `py -3 -B "<skill-dir>\scripts\..."` |
@@ -30,7 +30,9 @@ Branch by platform at entry; the rest of the editing, captioning, proposal, and 
 | Recording permissions | macOS Screen Recording + Accessibility | In-app Agent recording consent prompt in Oil Studio |
 | Narration (`narration`) | Requires macOS Oil Studio ≥ 0.3.26 (verify via `oilstudio narration --help`) | Verify availability via `oilstudio narration --help` |
 
-1. Run the version check using this file's frontmatter `metadata.version` (`OILSTUDIO_SKILL_VERSION=0.16.0 oilstudio status` on macOS, or `$env:OILSTUDIO_SKILL_VERSION='0.16.0'; oilstudio status` in Windows PowerShell).
+This Skill requires Oil Studio 0.3.74 on macOS or 0.3.74-beta.1 on Windows. Check `app.version` even when the Skill is compatible. If missing, open the client and check again. If older, request an update. Bold and 25° need a later release.
+
+1. Run the version check using this file's frontmatter `metadata.version` (`OILSTUDIO_SKILL_VERSION=0.17.0 oilstudio status` on macOS, or `$env:OILSTUDIO_SKILL_VERSION='0.17.0'; oilstudio status` in Windows PowerShell).
    - If the command is missing:
      - On macOS, run the installer from the Oil Studio website, `curl -fsSL https://studio.oiloil.org/agent/install.sh | sh`, and first tell the user that it installs the Oil Studio command line. The Mac App Store edition installs directly; run this step again afterward. If the installer says the website edition includes the command line, ask the user to choose Install in Settings › AI Agent in Oil Studio, then stop. If it says Oil Studio isn't installed or this version isn't supported yet, report that to the user and stop.
      - On Windows, ask the user to open Settings › AI Agent in Oil Studio and choose Install (which installs `%USERPROFILE%\.local\bin\oilstudio.exe`), then rerun this step once PATH is updated. If Oil Studio isn't installed, ask the user to install it and stop.
@@ -42,7 +44,7 @@ Branch by platform at entry; the rest of the editing, captioning, proposal, and 
 2. Identify the project path. Oil Studio projects are packages ending in `.oilstudio`.
    - Use a supplied `.oilstudio` path directly.
    - For another recording app's project, run `oilstudio import <path>`, continue with the returned `path`, and explain where the converted project was saved and that the original is unchanged. Reimporting returns the existing conversion without another copy.
-   - For a video file (MP4, MOV, or M4V), import it as described in Cut a clip from a video. Every video import creates a new, independent project; name it with `--name`.
+   - For a video (MP4, MOV, or M4V) in an existing project, follow Portrait and B-roll below. For a separate project, follow Cut a clip from a video. Every video import creates a new, independent project; name it with `--name`.
    - With no path, run `oilstudio projects`, which lists only native projects. Choose by title and date; ask the user if multiple candidates fit.
 3. On failure, read `error.code` and `error.hint`. Stop after the same command fails twice and report its `message`.
    - `SKILL_OUTDATED`: stop retrying immediately and report `message` and `hint` to the user.
@@ -65,7 +67,8 @@ Branch by platform at entry; the rest of the editing, captioning, proposal, and 
 | Remove retakes/slips and clean up captions together | Fine cut + captions in one pass (standard command flow) |
 | Remove retakes, slips, and abandoned speech | Fine cut |
 | Remove only pauses and silence | Tighten pauses |
-| Make the subject easier to see | Adjust zooms |
+| Add 3D tilt, magnify a detail with a loupe or highlight an area with a spotlight | Adjust zooms |
+| Add a presenter, switch to full screen or side by side, record B-roll or move a clip between tracks | [Portrait and B-roll](#portrait-and-b-roll) |
 | Add a title, label, or image/B-roll, or cover a sensitive screen region | Add overlays and redactions |
 | Generate initial captions | Generate captions |
 | Correct transcription errors, residual fillers, or line wrapping | Proofread captions |
@@ -125,7 +128,7 @@ Do not send `progress` during recording, before a project path exists. Resume pr
 
 A voice-over project comes from Voice-Over Only recording: the main timeline holds only the person (camera) and the voice, and context reports `voiceOver: true`. Until any screen recording is added, the video shows the person full frame; after that, it shows the screen with the person in a small window, and a gap on the screen track doesn’t switch back to the person but holds the previous clip’s last frame. Your job is to record the screen actions the speaker describes, land each action on the moment it is mentioned, and **fill the screen track**: everywhere someone is speaking needs a picture, and waits with no speech get cut. Screen clips behave like ordinary recordings: they have the cursor, click zooms, and redactions. Read [Recording](references/recording.md) first.
 
-1. Run `oilstudio context <voice-over project> --out <temporary-file>`; if `utterances` is empty, run `transcribe` first. Look at three things: `utterances` (each sentence’s `outputStartMs / outputEndMs` and each word’s `outputStartMs`), `screenGaps` (output ranges that still have no picture), and existing `screenClips`.
+1. Run `oilstudio context <voice-over project> --full --out <temporary-file>`; if `utterances` is empty, run `transcribe` first. Look at three things: `utterances` (each sentence’s `outputStartMs / outputEndMs` and each word’s `outputStartMs`), `screenGaps` (output ranges that still have no picture), and existing `screenClips`.
 2. If the voice-over has obvious waits (long pauses) or slips, cut first and add pictures on the cut timeline:
    - If context reports `autoApply: true`, submit Tighten pauses or Fine cut as usual, read context again after it applies, then add pictures.
    - Otherwise write the plan as in Fine cut and run `plan validate`, but **don't submit it yet**. Recording into the project changes it, so a submitted plan still awaiting confirmation would become invalid. Add `--plan <plan-file>` to the following `context`, `record start`, and `frame` commands so they read and place everything on the plan’s cut timeline. A returned `plan.stale: true` only means your recordings changed the project; the projection still works.
@@ -149,7 +152,7 @@ Use this when the user has an existing video to edit in Oil Studio, or wants one
 
 1. Import once to choose the clips: `oilstudio import <video> --name "<video name> (Full)" [--directory <folder>]`, then continue with the returned `path`. This project keeps the whole video so the user can check the full context. The original video is never changed, and deleting or moving it later doesn't affect the project. On the same disk, the import takes almost no extra space. `--force` isn't accepted for videos.
 2. These projects have no pointer or keyboard data, so don't adjust the cursor, click-based automatic zooms, or keystroke display. There's no background by default, so the video looks like the original. Editing, captions, chapters, overlays, redactions, and export work as usual. The video's sound is analyzed as speech, so transcription and removing pauses and slips work too.
-3. Choose the clips: run `oilstudio context <project> --transcript-first --out <temp file>`; if `utterances` is empty, run `transcribe` first. Set in and out points on word boundaries, never mid-word or mid-sentence, and use `storyboard`, `frame`, and `audio` to check what comes just before and after each cut. If the user gave times, use them and only nudge each to the nearest word boundary.
+3. Choose the clips: run `oilstudio context <project> --transcript-first --full --out <temp file>`; if `utterances` is empty, run `transcribe` first. Set in and out points on word boundaries, never mid-word or mid-sentence, and use `storyboard`, `frame`, and `audio` to check what comes just before and after each cut. If the user gave times, use them and only nudge each to the nearest word boundary.
 4. Import once more for each clip and name it: `oilstudio import <video> --name "<what the clip is about>"`, in the same folder as step 1. Importing the same video again reuses its sound and transcript, so there's no need to run `transcribe` again and no extra cost.
 5. Submit a plan with only `clip` to each clip project: take that project's context fingerprints and write `{"schemaVersion":1, "projectFingerprint":…, "contextFingerprint":…, "clip":{"sourceStartMs":in, "sourceEndMs":out, "reason":"…"}}`, validate it, then submit. Don't remove the parts before and after with two `cut` decisions. See [Proposal formats](references/proposal-formats.md#clip-range-clip). Projects imported from the command line apply agent changes directly: `autoApplied: true` means the clip is already cut and saved, even if the app isn't open, so there's no need to wait for the user to confirm.
 6. Report each clip's project name, the sentences it starts and ends on, and its length. Tell the user that opening a project shows the finished clip, that nothing outside the clip is deleted, that dragging either end outward reveals what's around each cut so they can adjust it, and that ⌘Z undoes the change. The "(Full)" project holds the whole video. If the user wants videos, follow Export video.
@@ -171,7 +174,7 @@ When the user asks to both cut the video and prepare/proofread captions, run the
 # 1. If the project has no captions yet (subtitles.count == 0), generate captions and transcript cache together (add --mic-only for microphone-only voice-overs)
 oilstudio subtitles generate "<project>" --engine auto
 
-# 2. Export editing context and pause-cleanup draft in one pass (fall back to oilstudio pauses --out-plan on older CLI versions)
+# 2. Export compact sentence-level editing context (pass --full only when word-level timestamps are needed) and pause-cleanup draft in one pass
 oilstudio context "<project>" --out "$WORK/01-context.json" --out-plan "$WORK/02-plan.json"
 python3 -B "<skill-dir>/scripts/dump_transcript.py" --context "$WORK/01-context.json" --out "$WORK/01-transcript.md" --audit-template "$WORK/03-filler-audit.json"
 
@@ -179,10 +182,11 @@ python3 -B "<skill-dir>/scripts/dump_transcript.py" --context "$WORK/01-context.
 python3 -B "<skill-dir>/scripts/verify_plan.py" --context "$WORK/01-context.json" --plan "$WORK/02-plan.json" --audit "$WORK/03-filler-audit.json" --coverage-out "$WORK/03-coverage.json"
 oilstudio plan submit "$WORK/02-plan.json" --compact
 
-# 4. Read post-cut visible captions and diagnostics using --plan (without waiting for app approval first)
-oilstudio subtitles get "<project>" --plan "$WORK/02-plan.json" --out "$WORK/04-subtitles.json"
+# 4. Run deterministic text-only batch caption cleanup (strips residual fillers, fixes cross-cue split words, collapses stutters, unifies casing; never alters video or audio)
+oilstudio subtitles batch "<project>" --all --plan "$WORK/02-plan.json"
 
-# 5. Clear diagnostics (typos, inconsistent casing, residual fillers/stutters, layout warnings) and submit directly (without --review)
+# 5. Inspect remainingDiagnostics; only read compact cues (--compact or --issues-only) and submit minimal semantic edits if typos or layout warnings remain
+oilstudio subtitles get "<project>" --plan "$WORK/02-plan.json" --compact --out "$WORK/04-subtitles.json"
 oilstudio subtitles apply "<project>" "$WORK/05-subtitle-edits.json" --plan "$WORK/02-plan.json"
 ```
 
@@ -203,7 +207,7 @@ For chapters on videos longer than 3 minutes (180000 ms) without existing chapte
    - Review every `fillerCandidates` entry in full context. Record `cut`, `keep`, or `review` with a specific reason. A candidate fully covered by a passage cut needs no duplicate cut.
    - `utterances[].audio` provides confidence, pace, loudness, internal pauses, and unrecognized speech. `screen` provides OCR over time. These are evidence, never automatic reasons to delete.
    - Listen with `oilstudio audio <project> --source-ms <start>,<end> --out <wav>`; maximum 60 seconds.
-   - Inspect with `oilstudio frame <project> --source-ms <milliseconds> --zoom none --text --out <png>`. For a range, use `oilstudio storyboard <project> --utterances <first>-<last> --out <png>` or `--source-ms <start>,<end>`; maximum 40 seconds. `--every 1000` controls sampling; `--no-frames` shows only audio and text.
+   - Inspect visually only when there is genuine screen or wording ambiguity (avoid unconditional multi-segment visual sampling): `oilstudio frame <project> --source-ms <milliseconds> --zoom none --text --out <png>`. For a range, use `oilstudio storyboard <project> --utterances <first>-<last> --out <png>` or `--source-ms <start>,<end>`; maximum 40 seconds. `--every 1000` controls sampling; `--no-frames` shows only audio and text.
 4. Follow [Proposal formats](references/proposal-formats.md). Put executable `cut` decisions and requested changes such as `zooms` in `plan.json`. Keep `keep` / `review` decisions that protect adjacent cut boundaries in the plan. Record the remaining retained or review items in `filler-audit.json`. Run `scripts/verify_plan.py` to check coverage, cut expansions, and validation issues, then report passage-covered, individually cut, retained, and review candidates. Selecting only a few long hesitations or reporting silence counts is not a complete fine cut. Do not double-count overlaps or submit an empty executable plan.
 5. Fix all `rejected` results and validate again; leave `uncheckedByDefault` for review, and inspect each item's `matchedActivity` to see the exact event kind (`click`, `mouseUp`, `key`, `screenChange`) and source time that triggered protection.
    - `cutAdjustments` reports verified word-boundary alignment and strict silence cleanup. Preview, submission, and caption projection use the same ranges. `boundaryReviews` identifies content outside a cut that could not be verified for removal; it stays in the video and is noted on the decision. Check those specific joins rather than treating successful application as proof that every fragment is gone.
@@ -219,12 +223,29 @@ For chapters on videos longer than 3 minutes (180000 ms) without existing chapte
 
 ## Adjust zooms
 
-1. Run `oilstudio context <project> --out <temporary-file>` and read `utterances`, `activity`, and `zooms`. Reuse context from a fine cut when current.
+Run `oilstudio status`. Only propose a loupe when `capabilities.zoomLoupe` is true and a spotlight when `capabilities.spotlight` is true. If a flag is missing or false, preserve existing fields and skip that feature. Also skip if context omits the relevant fields on an existing target. Keep redactions on sensitive content. Spotlights provide no privacy protection.
+
+1. Run `oilstudio context <project> --out <temporary-file>` and read `utterances`, `activity`, `zooms` and `spotlights`. Reuse context from a fine cut when current.
 2. Read [Zoom judgment](references/zoom-judgment.md). Decide where to move closer, by how much, and which existing zooms to change or remove.
    - Inspect the full screen with `oilstudio frame <project> --source-ms <milliseconds> --zoom none --text --out <png>`.
    - Omit `--zoom none` when checking the current effect.
-3. Follow Proposal formats to write `zooms`; combine them with cuts in one plan when fine-cutting.
-4. Validate, submit, and report as in Fine cut steps 5–7.
+3. Follow [Proposal formats](references/proposal-formats.md#3d-tilt) for `zooms` (3D tilt or loupe) and top-level `spotlights`. On Windows, require `capabilities.zoomTilt` to be true for tilt. macOS 0.3.74 supports tilt without this flag. Respect an explicit false on either platform. For existing zooms, require `tiltPreset` in context before changing tilt.
+4. Copy both fingerprints from the current context. Run `oilstudio plan validate <plan> --compact`, resolve rejections and submit once with `oilstudio plan submit <plan> --compact`. Follow the shared review rules. After application, inspect entry, hold and exit with `oilstudio frame <project> --output-ms <ms> --out <png>`.
+
+## Portrait and B-roll
+
+Identify whether the presenter comes from a recorded camera or a separate file. Use [proposal formats](references/proposal-formats.md) for the following CLI edits.
+
+- **Recorded camera**. Read `layouts` with `oilstudio context <project> --out <file>`. Use `both` for picture in picture, `camera` for full screen, `side-by-side` for a split view or `screen` to hide the presenter. Use output times, at least 600 ms apart, with no overlap. Set `transitionDuration` to 0.3, 0.5 or 0.8 seconds.
+- **Existing B-roll file**. Add a `video` to `overlays` with `layer` set to `screen`. Use an absolute local MP4, MOV or M4V path, a source-time anchor and an output duration. Follow Add overlays and redactions to validate, submit and check the result.
+
+These editor actions have no direct CLI equivalent. Guide the user through the requested action and wait for confirmation before continuing.
+
+1. **Imported presenter**. Drop the video on the Portrait track. Select the clip and choose Screen + Portrait (picture in picture), Portrait only (full screen) or Side by side. Check the clip’s original audio. `oilstudio import` creates a separate project. Camera `layouts` and screen `overlays` cannot add a portrait video.
+2. **Record B-roll**. Set the playhead at the desired start. Choose Replace Screen → Record a Clip…, select the source and stop recording when done. Check the insertion at the original playhead. Reserve `record start --into` for attaching a screen recording to a voice-over.
+3. **Move an imported main-track video**. Drag it to B-roll to replace the screen or to Portrait to show the presenter. The main track closes the gap. Check the overwrite preview before dropping. The move and overwrite share one undo (⌘Z or Ctrl+Z).
+
+After any manual change, fetch fresh context and rebuild pending edits with current times and fingerprints. Check frames on both sides of the edit. Report only changes that actually took effect.
 
 ## Add overlays and redactions
 
@@ -256,12 +277,17 @@ Aspect ratio, portrait viewport framing, background, cursor, camera, watermark, 
 
 ## Proofread captions
 
-1. Run `oilstudio subtitles get <project> --out <temporary-file>` (when fine-cutting in the same pass, pass `--plan <plan.json>` so `outputStartMs`, `displayText`, and `diagnostics` are projected onto the post-cut timeline). If no captions exist, follow “Generate captions,” then read them again to a new temporary filename.
-2. Read [Caption proofreading](references/subtitle-proofreading.md). Inspect `diagnostics` (`inconsistentTerms`, `residualFillers`, `repeatedWords`, `glossaryMatches`, `lowConfidenceWords`, `layoutWarnings`, `overlappingCues`) alongside `glossary.replacements` and `glossary.hotwords`. Correct recognition errors, unify inconsistent term casing, clean residual written fillers/stutters on retained cues, remove overlapping system-audio bleed cues when needed, and fix layout warnings. For ambiguous or unusual spoken terms, verify with `oilstudio audio` before rewriting instead of guessing from text.
-3. Write edits following Proposal formats. Copy `expectedText` exactly from returned `text`, never `displayText`.
-4. Run `oilstudio subtitles apply <project> <edits>`. Edits apply directly by default (do not pass `--review` unless the user explicitly asks to review caption wording item by item; the generic toolbar brief about confirming proposals in the app applies to `plan submit`, not caption typo fixes). When a cut review is open in the app, `subtitles apply` without `--review` queues with `pendingReason: review_in_progress` and auto-applies once the user confirms the cut plan.
-5. Inspect the receipt. For `autoApplied: true`, check `applied` and `skipped`; for false, wait for `proposal status`. `pendingReason: review_in_progress` means queued behind another review. On dismissal, inspect `reason`; rebuild from current captions only for a project change or validation failure, never automatically for `USER_DISMISSED`. After application, get captions again under a new filename, verify accepted edits, cleared `diagnostics`, and unchanged timings.
-6. Report the actual applied count and two or three significant corrections, explain ⌘Z and skipped edits, and list glossary suggestions separately. Suggestions still require adding to the app glossary. Do not export until edits are applied and verified.
+1. Start with deterministic text-only batch cleanup (never alters video or audio):
+   - Full proofreading pass: `oilstudio subtitles batch <project> --all [--plan <plan.json>]` (shorthand for `--strip-fillers --fix-split-words --dedupe-repeats --fix-casing`).
+   - Targeted requests: use `--strip-fillers` to remove caption fillers only, `--fix-split-words` to fix cross-cue split words, `--rules <rules.json>` for bulk find/replace, and `--dry-run` to preview without submitting.
+   - If no captions exist, follow “Generate captions” first.
+   - The response includes `summary`, the minimal `changes` diff, and `remainingDiagnostics` (including `splitWords`, `residualFillers`, `repeatedWords`, `inconsistentTerms`, `glossaryMatches`, `lowConfidenceWords`, `layoutWarnings`, `overlappingCues`). When the user only asked to strip fillers or fix split words and `remainingDiagnostics` is clean, report directly without fetching the full caption track.
+2. When semantic proofreading (homophones, proper nouns, `lowConfidenceWords`, `layoutWarnings`, `overlappingCues`) is still needed, run `oilstudio subtitles get <project> --compact --out <temporary-file>` (or `--issues-only` to fetch only flagged cues; pass `--plan <plan.json>` when fine-cutting in the same pass).
+3. Read [Caption proofreading](references/subtitle-proofreading.md). Fix supported recognition errors, layout warnings, and system-audio overlaps. For ambiguous spoken terms, verify with `oilstudio audio` before rewriting instead of guessing from text.
+4. Write minimal edits following Proposal formats (copy `expectedText` verbatim from `text`, never `displayText`) or use `subtitles batch --rules <rules.json>`, then run `oilstudio subtitles apply <project> <edits>` without `--review` unless the user explicitly asks to review caption wording item by item. When a cut review is open in the app, `subtitles apply` without `--review` queues with `pendingReason: review_in_progress` and auto-applies once the user confirms the cut plan.
+5. Inspect the receipt. For `autoApplied: true`, check `applied` and `skipped`; for false, wait for `proposal status`. On dismissal, inspect `reason`; rebuild from current captions only for a project change or validation failure, never automatically for `USER_DISMISSED`.
+6. Verify lightly: after manual `subtitles apply`, run `oilstudio subtitles get <project> --issues-only [--plan <plan.json>]` to confirm `diagnostics` are cleared without re-reading the entire caption track.
+7. Report the actual applied count and two or three significant corrections, explain ⌘Z and skipped edits, and list glossary suggestions separately. Suggestions still require adding to the app glossary. Do not export until edits are applied and verified.
 
 ## Add chapters
 

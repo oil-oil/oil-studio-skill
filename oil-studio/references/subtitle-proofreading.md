@@ -8,10 +8,12 @@
 
 ## 步骤
 
-1. 先读 `subtitles get` 返回的 `diagnostics`、`glossary` 和全部可见字幕（`outputStartMs` 非 null），弄清主题和反复出现的名词：
-   - `diagnostics.inconsistentTerms`：同一个英文词或产品名在片中出现了不同大小写（如 `Skill` 与 `skill`），全片统一为 `suggested` 或正确规范写法，不只改第一处；
-   - `diagnostics.residualFillers`：因与前后词连读或画面有操作而保留在成片里的无词义犹豫音（如句首或孤立的“呃、嗯、唉、诶、额、啊”），从字幕文字中删掉（注意区分“额度、额外、金额”等实词，分词器只标记孤立的单字语气词）；
-   - `diagnostics.repeatedWords`：因连读未在音轨切掉的口吃重复（如“然后然后”“比较比较”“我我”），在字幕文字里保留一遍即可；
+1. 先运行确定性批量清理命令 `oilstudio subtitles batch <工程> --all [--plan <方案文件>]`（仅改字幕文字，不改视频和语音）：一次自动完成 `--strip-fillers`（去除独立语气词）、`--fix-split-words`（修正跨句断词）、`--dedupe-repeats`（合并口吃叠词）与 `--fix-casing`（统一同名异写），并直接返回受影响条目差集与 `remainingDiagnostics`。
+2. 仅当需要继续检查同音错字、专有名词或 `remainingDiagnostics` 仍有告警时，用 `oilstudio subtitles get <工程> --compact`（或 `--issues-only`）读取精简字幕与 `diagnostics`、`glossary`：
+   - `diagnostics.splitWords`：跨句断词（同一个词被拆在相邻两条字幕首尾），由 `subtitles batch --fix-split-words` 自动归并；
+   - `diagnostics.inconsistentTerms`：同一个英文词或产品名在片中出现了不同大小写（如 `Skill` 与 `skill`），由 `subtitles batch --fix-casing` 全片统一；
+   - `diagnostics.residualFillers`：因与前后词连读或画面有操作而保留在成片里的无词义犹豫音（如句首或孤立的“呃、嗯、唉、诶、额、啊”），由 `subtitles batch --strip-fillers` 从字幕文字中删掉（注意区分“额度、额外、金额”等实词，分词器只标记孤立的单字语气词）；
+   - `diagnostics.repeatedWords`：因连读未在音轨切掉的口吃重复（如“然后然后”“比较比较”“我我”），由 `subtitles batch --dedupe-repeats` 保留一遍；
    - `diagnostics.glossaryMatches` 与 `diagnostics.lowConfidenceWords`：结合上下文重点核对是否有同音误识；
    - `diagnostics.layoutWarnings`：检查是否有单行超过 20 字宽（`over_width`）或双行中第二行不足 4 字宽的孤字行（`orphan_second_line`）。**总宽 ≤ 20 字宽的句子一律保持单行（绝不插入 `\n`）**；只有总宽 > 20 字宽必须折成两行时，才用 `\n` 在自然语义边界处调整为均衡双行；
    - `diagnostics.overlappingCues` 与 `cues[].fromSystemAudio`：当讲解者边说话边播放含人声/TTS 的内部视频时，系统轨字幕（`fromSystemAudio: true`）会与麦克风口播字幕（`fromSystemAudio: false`）在成片时间重叠。用 `edits` 中的 `{"id": "...", "expectedText": "...", "delete": true}` 直接删除串入的系统轨重叠字幕，保留讲解者字幕（只有会议对谈等确实需要双人字幕的场景才保留系统轨独立发言）。
@@ -76,4 +78,4 @@
 
 ## 应用后验收
 
-按主流程检查实际回执，应用后重新 `subtitles get`：逐条核对已接受的 `id` 和改后 `text`，说明 `skipped`，确认 `diagnostics` 中的同名异写、残留语气词/口吃和版式告警已清零。独立停顿中的“呃、啊”优先在剪辑方案里剪掉声音；因连读或画面操作保留在成片里的“呃、嗯、额、啊”和口吃叠词，在字幕校对里清理干净。
+按主流程检查实际回执：`subtitles batch` 已在回执中返回 `changes` 与 `remainingDiagnostics`；若随后又提交了手工 `subtitles apply`，用 `oilstudio subtitles get <工程> --issues-only` 轻量化核验 `diagnostics` 清零且无意外跳过，不必再次全量读取整轨字幕。独立停顿中的“呃、啊”优先在剪辑方案里剪掉声音；因连读或画面操作保留在成片里的“呃、嗯、额、啊”和口吃叠词，在字幕校对里清理干净。

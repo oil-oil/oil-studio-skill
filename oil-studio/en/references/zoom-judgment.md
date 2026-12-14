@@ -22,3 +22,7 @@ Read all `utterances`, then `activity` for clicks/typing/scrolling, then existin
 `origin: user` means the user adjusted it: do not change it without a request. For a clear problem, propose the change for unchecked review. `origin: recorded` zooms may be refined, merged, or pruned (such as removing redundant page-switch bounces). Ignore wholly invisible zooms; zooms spanning deleted sections are normal, so judge their retained output.
 
 Write one `reason` per change explaining what becomes clearer or why refining/removing it helps. Inspect the raw uncropped frame with `frame --zoom none --text` before choosing a new target; add `--composed` (`frame --zoom none --composed`, or fall back to plain `frame` on older CLIs) to inspect the cropped, styled output at `1.0×`. Viewing without `--zoom none` before approval shows the current zoom, not the proposed one.
+
+## Keeping context visible
+
+Use a loupe for small text that needs its surrounding context. Use manual for a fixed reading and auto for a sequence of clicks. Use a spotlight to point out a location. Simultaneous lights share the strongest dimming. Check capability flags and send only changed fields per [proposal formats](proposal-formats.md). Run `audit` for brief segments and redaction intersections. Check composed frames at entry, hold and exit. Keep all privacy masks.

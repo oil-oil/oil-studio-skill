@@ -1,9 +1,9 @@
 ---
 name: oil-studio
-description: "Record and edit local macOS and Windows Oil Studio projects: demos, fine cuts, zooms, overlays, redactions, captions, chapters, narration, and MP4/MOV/M4V clip import. 用 Oil Studio 录制与剪辑本机录屏工程、导入视频切片段与导出成片；提到 Oil Studio 或录屏工程时使用，不用于普通视频快剪或直接修改工程包文件。"
+description: "Record and edit local macOS and Windows Oil Studio projects: demos, fine cuts, 3D tilt, loupes, spotlights, portrait layouts, B-roll, overlays, redactions, captions, chapters, narration, and MP4/MOV/M4V clip import. 用 Oil Studio 录制与剪辑本机录屏工程、调整 3D 倾斜、放大镜、聚光灯、人像轨和替换画面、导入视频切片段与导出成片；提到 Oil Studio 或录屏工程时使用，不用于普通视频快剪或直接修改工程包文件。"
 metadata:
-  version: 0.16.0
-  minAppVersion: 0.3.25
+  version: 0.17.0
+  minAppVersion: 0.3.74
 ---
 
 # Oil Studio
@@ -20,7 +20,7 @@ For an English conversation, read [the English workflow](en/SKILL.en.md) and fol
 
 | 差异项 | macOS | Windows |
 | --- | --- | --- |
-| 版本检查 | `OILSTUDIO_SKILL_VERSION=0.16.0 oilstudio status` | PowerShell：`$env:OILSTUDIO_SKILL_VERSION='0.16.0'; oilstudio status` |
+| 版本检查 | `OILSTUDIO_SKILL_VERSION=0.17.0 oilstudio status` | PowerShell：`$env:OILSTUDIO_SKILL_VERSION='0.17.0'; oilstudio status` |
 | 缺少命令行安装 | `curl -fsSL https://studio.oiloil.org/agent/install.sh \| sh` 或 Oil Studio「设置 › AI Agent」点「安装」 | Oil Studio「设置 › AI Agent」点「安装」（安装到 `%USERPROFILE%\.local\bin\oilstudio.exe`） |
 | 启动应用 | `open -a "Oil Studio"` | 从开始菜单或安装路径启动 `Oil Studio` |
 | 运行内置 Python 脚本 | `python3 -B "<Skill目录>/scripts/..."` | `py -3 -B "<Skill目录>\scripts\..."` |
@@ -30,7 +30,9 @@ For an English conversation, read [the English workflow](en/SKILL.en.md) and fol
 | 录制权限 | 系统「屏幕录制」+「辅助功能」权限 | Oil Studio 应用内 Agent 录制授权提示 |
 | 旁白配音（`narration`） | 需 Oil Studio ≥ 0.3.26（调用前以 `oilstudio narration --help` 核对） | 随版本逐步支持（调用前以 `oilstudio narration --help` 核对） |
 
-1. 用本文件 frontmatter 的 `metadata.version` 运行版本检查（macOS 运行 `OILSTUDIO_SKILL_VERSION=0.16.0 oilstudio status`，Windows PowerShell 运行 `$env:OILSTUDIO_SKILL_VERSION='0.16.0'; oilstudio status`）。
+本版 Skill 最低要求 macOS 客户端 0.3.74 或 Windows 客户端 0.3.74-beta.1。即使 Skill 兼容，也要核对 `app.version`。缺失时请用户打开客户端后重查，版本过低请先升级。强倾斜与 25° 需要后续版本。
+
+1. 用本文件 frontmatter 的 `metadata.version` 运行版本检查（macOS 运行 `OILSTUDIO_SKILL_VERSION=0.17.0 oilstudio status`，Windows PowerShell 运行 `$env:OILSTUDIO_SKILL_VERSION='0.17.0'; oilstudio status`）。
    - 命令不存在：
      - macOS：运行 Oil Studio 官网的安装脚本 `curl -fsSL https://studio.oiloil.org/agent/install.sh | sh`，运行前告诉用户这是在安装 Oil Studio 命令行。Mac App Store 版会直接装好，装好后重新运行这一步；脚本提示官网版自带命令行时，请用户在 Oil Studio「设置 › AI Agent」里点「安装」，然后停止；提示没有找到 Oil Studio 或版本还不支持时，把提示转告用户并停止。
      - Windows：请用户在 Oil Studio「设置 › AI Agent」里点「安装」（会将命令行装到 `%USERPROFILE%\.local\bin\oilstudio.exe`），装好并确认 PATH 生效后重新运行这一步；未安装 Oil Studio 时请用户先安装并停止。
@@ -42,7 +44,7 @@ For an English conversation, read [the English workflow](en/SKILL.en.md) and fol
 2. 确定工程路径。Oil Studio 工程是以 `.oilstudio` 结尾的包。
    - 用户给了 `.oilstudio` 路径：直接使用。
    - 用户给的是其他录屏软件的工程：运行 `oilstudio import <路径>`，用返回的 `path` 继续，并告诉用户"已转换为 Oil Studio 工程，保存在 <path>，原工程没有改动"。同一工程再次 import 会直接返回已有的转换结果，不会重复复制。
-   - 用户给的是视频文件（MP4 / MOV / M4V）：按「从视频切一段」先 import。视频每次 import 都新建一个独立工程，可用 `--name` 起名。
+   - 用户给的是视频文件（MP4 / MOV / M4V）：要放进已有工程，走「人像轨与替换画面」。要新建工程，按「从视频切一段」先 import。视频每次 import 都新建一个独立工程，可用 `--name` 起名。
    - 没给：运行 `oilstudio projects`（只列 `.oilstudio`），按标题和时间挑出最可能的一个；有多个候选时列出来请用户选。
 3. 失败时读 `error.code` 和 `error.hint`，按提示处理；同一命令失败两次就停下，把 `message` 告诉用户。
    - `SKILL_OUTDATED`：立即停止重试，把 `message` 和 `hint` 告诉用户。
@@ -65,7 +67,8 @@ For an English conversation, read [the English workflow](en/SKILL.en.md) and fol
 | 剪掉重说、口误、废话，并把字幕也处理好 | 精剪 + 字幕一气呵成（标准命令流） |
 | 剪掉重说、口误、废话，让口播更紧凑 | 精剪 |
 | 只去掉停顿和空白 | 收紧停顿 |
-| 调整放大效果，让观众看清正在讲的地方 | 调整缩放 |
+| 调整缩放、加 3D 倾斜、用放大镜看细节或用聚光灯标位置 | 调整缩放 |
+| 导入人像做画中画、全屏或并排，录一段替换画面，跨轨拖动视频 | [人像轨与替换画面](#人像轨与替换画面) |
 | 加标题、标签、图片/B-roll，或遮盖画面中的敏感区域 | 添加画面元素与打码 |
 | 生成初始字幕、给录屏加字幕 | 生成字幕 |
 | 改字幕里的错词、专有名词、残留语气词或断行 | 校对字幕 |
@@ -127,7 +130,7 @@ For an English conversation, read [the English workflow](en/SKILL.en.md) and fol
 
 口播工程是用户用“仅录口播”录的：主线只有人（摄像头）和声音，context 的 `voiceOver` 为 true。还没补任何录屏时成片是人像全屏；补了以后显示录屏、人像缩成小窗，录屏轨上的空档不会切回人像，而是停在上一段的最后一帧。你的任务是按讲解内容录出对应的屏幕操作，让每个操作落在讲到它的那一刻，并**把录屏轨填满**：有讲话的地方都要有画面，没有讲话的等待剪掉。录屏片段和普通录屏一样有光标、点击缩放与打码。先读 [录制](references/recording.md)。
 
-1. 运行 `oilstudio context <口播工程> --out <临时文件>`；`utterances` 为空时先 `transcribe`。看三样：`utterances`（每句的 `outputStartMs / outputEndMs`，每个词的 `outputStartMs`）、`screenGaps`（还没有画面的成片区间）、已有的 `screenClips`。
+1. 运行 `oilstudio context <口播工程> --full --out <临时文件>`；`utterances` 为空时先 `transcribe`。看三样：`utterances`（每句的 `outputStartMs / outputEndMs`，每个词的 `outputStartMs`）、`screenGaps`（还没有画面的成片区间）、已有的 `screenClips`。
 2. 口播里有明显的等待（长停顿）或口误时，先剪再补画面，补画面的时刻都按剪后的成片时间算：
    - context 的 `autoApply` 为 true：按“收紧停顿”或“精剪”照常提交，生效后重新取 context，再补画面。
    - 否则：按“精剪”写好方案并 `plan validate`，**先不要提交**。补录会改变工程，已提交但还没确认的方案会因此失效。之后的 `context`、`record start`、`frame` 都加 `--plan <方案文件>`，命令按方案剪后的时间线读写，返回的 `plan.stale` 为 true 只说明补录改了工程，投影照常可用。
@@ -151,7 +154,7 @@ For an English conversation, read [the English workflow](en/SKILL.en.md) and fol
 
 1. 先导入一次用来选片段：`oilstudio import <视频> --name "<视频名>（全片）" [--directory <保存目录>]`，用返回的 `path` 继续。这个工程保留完整视频，方便用户对照全片。原视频不会被修改，之后删掉或移走也不影响工程；视频和工程在同一块磁盘上时几乎不占额外空间。视频不接受 `--force`。
 2. 这类工程没有鼠标和键盘数据：不要调整光标、按点击自动缩放或按键提示。默认没有背景，成片看起来就是原视频。剪辑、字幕、章节、贴图、打码和导出照常可用；视频的声音按人声分析，可以照常转录、删停顿和口误。
-3. 选片段：运行 `oilstudio context <工程> --transcript-first --out <临时文件>`，`utterances` 为空时先运行 `transcribe`。按词级时间定入点和出点，不切在半个词或半句话上；用 `storyboard`、`frame`、`audio` 看清切点前后的内容。用户已经给了时间的，以用户的为准，只微调到最近的词边界。
+3. 选片段：运行 `oilstudio context <工程> --transcript-first --full --out <临时文件>`，`utterances` 为空时先运行 `transcribe`。按词级时间定入点和出点，不切在半个词或半句话上；用 `storyboard`、`frame`、`audio` 看清切点前后的内容。用户已经给了时间的，以用户的为准，只微调到最近的词边界。
 4. 每段各导入一次并起名：`oilstudio import <视频> --name "<这段讲什么>"`，目录与第 1 步相同。同一个视频再次导入会直接复用声音和转录，不用再 `transcribe`，也不产生费用。
 5. 给每个片段工程提交一份只含 `clip` 的方案：取这个工程的 context 指纹，写 `{"schemaVersion":1, "projectFingerprint":…, "contextFingerprint":…, "clip":{"sourceStartMs":入点, "sourceEndMs":出点, "reason":"…"}}`，校验后提交。不要再用两条 `cut` 剪掉前后。格式见 [提案格式](references/proposal-formats.md#片段范围-clip)。命令行导入的工程会直接应用 Agent 的修改：返回 `autoApplied: true` 就表示已经剪好并保存，App 没开也一样，不需要等用户确认。
 6. 汇报：每段的工程名、从哪句开始到哪句结束、多长。告诉用户打开工程就是剪好的片段，剪掉的内容没有删除，把片段两端往外拖就能看到前后的内容并微调，按 ⌘Z 可以撤销；“全片”工程是完整视频。用户要成片时按「导出成片」导出。
@@ -173,7 +176,7 @@ For an English conversation, read [the English workflow](en/SKILL.en.md) and fol
 # 1. 若尚无字幕（subtitles.count == 0），先生成初始字幕与转录缓存（纯口播无需系统音时可加 --mic-only）
 oilstudio subtitles generate "<工程>" --engine auto
 
-# 2. 单命令导出剪辑上下文与停顿清理草案（旧版 CLI 不支持 --out-plan 时再单独跑 oilstudio pauses --out-plan）
+# 2. 单命令导出精简剪辑上下文（默认按句压缩，省去逐词数组；需词级边界时才加 --full）与停顿清理草案
 oilstudio context "<工程>" --out "$WORK/01-context.json" --out-plan "$WORK/02-plan.json"
 python3 -B "<Skill目录>/scripts/dump_transcript.py" --context "$WORK/01-context.json" --out "$WORK/01-transcript.md" --audit-template "$WORK/03-filler-audit.json"
 
@@ -181,10 +184,11 @@ python3 -B "<Skill目录>/scripts/dump_transcript.py" --context "$WORK/01-contex
 python3 -B "<Skill目录>/scripts/verify_plan.py" --context "$WORK/01-context.json" --plan "$WORK/02-plan.json" --audit "$WORK/03-filler-audit.json" --coverage-out "$WORK/03-coverage.json"
 oilstudio plan submit "$WORK/02-plan.json" --compact
 
-# 4. 带 --plan 读取剪后可见字幕与自动诊断清单（无需等待用户先在 App 里点应用）
-oilstudio subtitles get "<工程>" --plan "$WORK/02-plan.json" --out "$WORK/04-subtitles.json"
+# 4. 一键确定性批量清理字幕（仅改字幕文字，不改视频和语音：去残留语气词、修正跨句断词、去口吃重复、统一大小写）
+oilstudio subtitles batch "<工程>" --all --plan "$WORK/02-plan.json"
 
-# 5. 清零 diagnostics 中的错词、大小写不一、残留语气词/口吃与断行告警，直接提交字幕修改（不加 --review）
+# 5. 按上一步返回的 remainingDiagnostics 决定是否继续语义校对：有错词/同音词/版式告警时用 --compact 或 --issues-only 读取并提交最小补丁（不加 --review）
+oilstudio subtitles get "<工程>" --plan "$WORK/02-plan.json" --compact --out "$WORK/04-subtitles.json"
 oilstudio subtitles apply "<工程>" "$WORK/05-subtitle-edits.json" --plan "$WORK/02-plan.json"
 ```
 
@@ -205,7 +209,7 @@ oilstudio subtitles apply "<工程>" "$WORK/05-subtitle-edits.json" --plan "$WOR
    - 对 `fillerCandidates` 全量逐项复核，按[剪辑判断](references/editing-judgment.md)区分无词义犹豫音、语气词和有语义的词。每个候选必须有 `cut`、`keep` 或 `review` 及具体理由；被整段重说删减完整覆盖的记为已覆盖，不重复切。
    - `utterances[].audio` 包含置信度、字速、响度、句内停顿与未识别人声；`screen` 是画面 OCR 时间线。它们是证据，不直接决定删减，不把未识别当成应删除。
    - 听原声：`oilstudio audio <工程> --source-ms <起>,<止> --out <wav>`，最长 60 秒。
-   - 看画面：`oilstudio frame <工程> --source-ms <毫秒> --zoom none --text --out <png>`；看一段用 `oilstudio storyboard <工程> --utterances <起>-<止> --out <png>` 或 `--source-ms <起>,<止>`，最长 40 秒。`--every 1000` 控制截图间隔，`--no-frames` 只看声音和文字。
+   - 看画面（仅在画面或词义有疑点时按需抽帧，避免无条件全片多段采样）：`oilstudio frame <工程> --source-ms <毫秒> --zoom none --text --out <png>`；看一段用 `oilstudio storyboard <工程> --utterances <起>-<止> --out <png>` 或 `--source-ms <起>,<止>`，最长 40 秒。`--every 1000` 控制截图间隔，`--no-frames` 只看声音和文字。
 4. 按 [提案格式](references/proposal-formats.md) 将可执行 `cut`、需要调整的 `zooms` 等写入 `plan.json`。会约束相邻剪点的 `keep` / `review` 也留在方案里，其余保留与复核记录写入 `filler-audit.json`。运行 `scripts/verify_plan.py` 核对覆盖率、剪点扩展与校验异常，统计整段覆盖、单独删减、保留和待复核。不能只挑少数长“呃”，或只报停顿数量就结束精剪。重叠删减不重复计时；没有可执行修改时不提交空方案。
 5. 修正所有 `rejected` 后重新校验；`uncheckedByDefault` 留给用户复核，可通过条目里的 `matchedActivity` 查看具体命中的操作类型（如 `click`、`mouseUp`、`key`、`screenChange`）与源时间。
    - `cutAdjustments` 包含已核对的字词接缝校准和严格静音收尾；试听、提交与字幕预投影使用同一套范围。`boundaryReviews` 表示边界外仍有未确认可删的内容，已保留并写入条目说明；核对这些具体接缝，不把“方案已应用”当作“所有碎片已消除”。
@@ -222,12 +226,29 @@ oilstudio subtitles apply "<工程>" "$WORK/05-subtitle-edits.json" --plan "$WOR
 
 ## 调整缩放
 
-1. 运行 `oilstudio context <工程> --out <临时文件>`，读 `utterances`、`activity` 和 `zooms`。精剪时可以和精剪共用同一份 context。
+运行 `oilstudio status`。只有 `capabilities.zoomLoupe` 或 `capabilities.spotlight` 明确为 true 时才可分别提议放大镜或聚光灯。缺失或为 false 时保留现有字段，跳过对应功能。核对 context，已有目标缺对应字段时也跳过。聚光灯不能保护隐私，敏感内容仍需打码。
+
+1. 运行 `oilstudio context <工程> --out <临时文件>`，读 `utterances`、`activity`、`zooms` 和 `spotlights`。精剪时可共用当前 context。
 2. 读 [缩放判断](references/zoom-judgment.md)，逐段决定哪里该推近、推多近、哪些现有缩放要改或删。
    - 看画面用 `oilstudio frame <工程> --source-ms <毫秒> --zoom none --text --out <png>`：拿到不带缩放的完整屏幕和上面的文字位置。
    - 改完想确认效果时，不带 `--zoom none` 再看一次。
-3. 按 [提案格式](references/proposal-formats.md) 把缩放写进方案的 `zooms`；同时在精剪时，剪辑和缩放放进同一份方案。
-4. 按精剪第 5–7 步校验、提交和汇报。
+3. 按[提案格式](references/proposal-formats.md#3d-倾斜)填写 `zooms`（3D 倾斜或放大镜）和顶层 `spotlights`。Windows 只有 `capabilities.zoomTilt` 为 true 才能提议倾斜。macOS 0.3.74 支持倾斜，但不返回此标记。任一端明确返回 false 都要跳过。改已有缩放的倾斜前，确认 context 中有 `tiltPreset`。
+4. 复制当前 context 的两份指纹。运行 `oilstudio plan validate <方案文件> --compact`，修正拒绝项并通过校验后，只运行一次 `oilstudio plan submit <方案文件> --compact`。按共同规则处理回执。应用后用 `oilstudio frame <工程> --output-ms <毫秒> --out <png>` 看进入、停稳和退出时的效果。
+
+## 人像轨与替换画面
+
+先分清讲解者来自已录好的摄像头还是单独的视频文件。以下两种修改可以按[提案格式](references/proposal-formats.md)提交。
+
+- **已录摄像头**。用 `oilstudio context <工程> --out <文件>` 读取 `layouts`。画中画用 `both`，人像全屏用 `camera`，并排用 `side-by-side`，隐藏人像用 `screen`。用成片时间，每段至少 600 毫秒，不能重叠。`transitionDuration` 选 0.3、0.5 或 0.8 秒。
+- **已有替换视频**。在 `overlays` 中添加 `video`，`layer` 填 `screen`。填写 MP4、MOV 或 M4V 的本机绝对路径、源时间锚点和成片时长。按「添加画面元素与打码」校验、提交和复查。
+
+以下操作没有对应的 CLI 命令。按需求引导用户在编辑器完成，等用户确认后再继续。
+
+1. **导入人像**。把视频拖到人像轨，选中片段，在「画面里显示」中选择「画面 + 人像」（画中画）、「只有人像（全屏）」或「左右并排」。检查是否保留视频原声。`oilstudio import` 会新建工程，摄像头 `layouts` 和替换画面 `overlays` 都不能添加人像视频。
+2. **替换画面录一段**。把播放头放到要开始的位置，选「替换画面 → 录一段…」，选择录制来源，录完停止，核对原播放头位置的插入结果。`record start --into` 仅用于给口播补录屏幕。
+3. **移动主轨导入的视频**。要替换录屏就拖到替换画面轨，要叠加讲解者就拖到人像轨。主轨会合拢空隙。松手前核对目标轨的覆盖预览，移动和覆盖可一起撤销（⌘Z 或 Ctrl+Z）。
+
+手动修改后重新获取 context，按新时间和指纹重建待提交方案。抽帧检查接缝两侧，只汇报已确认生效的修改。
 
 ## 添加画面元素与打码
 
@@ -259,14 +280,16 @@ oilstudio subtitles apply "<工程>" "$WORK/05-subtitle-edits.json" --plan "$WOR
 
 ## 校对字幕
 
-1. 运行 `oilstudio subtitles get <工程> --out <临时文件>`（若同轮刚提交了精剪方案 `<方案文件>`，加上 `--plan <方案文件>` 按剪后时间线投影 `outputStartMs`、`displayText` 和 `diagnostics`）。
-   - 报"没有字幕"：按「生成字幕」执行，成功后用新临时文件名重新读取。
-   - 同时读取返回的 `glossary.replacements`、`glossary.hotwords` 以及 `diagnostics`（`inconsistentTerms`、`residualFillers`、`repeatedWords`、`glossaryMatches`、`lowConfidenceWords`、`layoutWarnings`、`overlappingCues`），逐项核对错词、全片大小写一致性、残留书面语气词/口吃重复、超宽/孤字断行与双轨重叠串音；词表不是无条件替换指令，也不读取其他工具的私有配置。
-2. 读 [字幕校对](references/subtitle-proofreading.md)，逐句检查：修正有证据的同音错字和专有名词、统一同一术语的大小写、清理因连读或画面操作保留在成片里的书面语气词（如句首或孤立的“呃、嗯、额、啊”）与口吃重复词（如“然后然后”“比较比较”），并处理 `layoutWarnings` 提示的超宽或孤字行。遇到疑似同音误识或口语特殊词时，用 `oilstudio audio` 切原音核听后再改，不凭猜测改写原话。
-3. 按 [提案格式](references/proposal-formats.md) 写字幕修改文件，每条的 `expectedText` 从 `subtitles get` 结果的 `text` 原样复制（不是 `displayText`）。
-4. 运行 `oilstudio subtitles apply <工程> <修改文件>`，提交时自动核对旧文字。中文字幕校对默认直接调用（不加 `--review`）：即使剪辑提示词里有通用的“修改以方案提交，由我在 App 里确认”，那也是指 `plan submit` 的剪辑方案；除非用户明确要求逐条审核字幕文字修改，否则不要给 `subtitles apply` 加 `--review`。当 App 正在等待用户确认剪辑方案时，不带 `--review` 的 `subtitles apply` 会自动排队（`pendingReason: review_in_progress`），用户点一次确认就会同时生效。
-5. 只以回执判断是否生效：`autoApplied: true` 核对 `applied` 与 `skipped`；为 false 时查询 `proposal status --wait`，`pendingReason: review_in_progress` 表示在其他提案后排队。`dismissed` 时检查 `reason`：工程变化或校验失败才基于当前字幕重新准备；`USER_DISMISSED` 不自动重提。
-6. 修改生效后，用新文件名再次运行 `subtitles get`，逐条核对改后文字和跳过项，确认 `diagnostics` 中的同名异写、残留语气词/口吃和版式告警已清零，且字幕时间没有被改；有不确定词如实列出。
+1. 先用确定性批量命令一次处理机械项（仅改字幕文字，不改动视频和语音）：
+   - 完整校对：`oilstudio subtitles batch <工程> --all [--plan <方案文件>]`（等价于 `--strip-fillers --fix-split-words --dedupe-repeats --fix-casing`）；
+   - 定向需求：只去字幕语气词用 `--strip-fillers`，只修跨句断词用 `--fix-split-words`，全局词表批量替换可加 `--rules <规则.json>`，预检不提交加 `--dry-run`。
+   - 若报“没有字幕”：按「生成字幕」执行后再运行。
+   - 回执直接返回 `summary`、受影响的 `changes` 差集与 `remainingDiagnostics`（含 `splitWords`、`residualFillers`、`repeatedWords`、`inconsistentTerms`、`glossaryMatches`、`lowConfidenceWords`、`layoutWarnings`、`overlappingCues`）。若用户只要去语气词或修跨句断词且 `remainingDiagnostics` 无残留，直接汇报结束，不必再拉全量字幕。
+2. 需要继续排查同音错字、专有名词或 `remainingDiagnostics` 里的未清项时，运行 `oilstudio subtitles get <工程> --compact --out <临时文件>`（或仅看告警条目加 `--issues-only`；同轮刚提交了精剪方案时加 `--plan <方案文件>`）。
+3. 读 [字幕校对](references/subtitle-proofreading.md)，聚焦同音错字、专有名词、`lowConfidenceWords`、`layoutWarnings` 与 `overlappingCues`。遇到疑似同音误识或口语特殊词时，用 `oilstudio audio` 切原音核听后再改，不凭猜测改写原话。
+4. 按 [提案格式](references/proposal-formats.md) 写字幕修改文件（每条 `expectedText` 原样复制 `text`），或对批量替换用 `subtitles batch --rules <规则.json>`，再运行 `oilstudio subtitles apply <工程> <修改文件>`（中文字幕校对默认不加 `--review`）。当 App 正在等待用户确认剪辑方案时，不带 `--review` 的提交会自动排队（`pendingReason: review_in_progress`），用户点一次确认就会同时生效。
+5. 只以回执判断是否生效：`autoApplied: true` 核对 `applied` 与 `skipped`；为 false 时查询 `proposal status --wait`。`dismissed` 时检查 `reason`：工程变化或校验失败才基于当前字幕重新准备；`USER_DISMISSED` 不自动重提。
+6. 核验：若本轮提交了手工 `subtitles apply`，用 `oilstudio subtitles get <工程> --issues-only [--plan <方案文件>]` 轻量化复核 `diagnostics` 已清零且无跳过项（不必再次全量读取整轨字幕）；有不确定词如实列出。
 7. 汇报实际生效条数、两三处重要纠错和未应用项，说明 ⌘Z 可撤销。`glossary` 是学习建议，仍须用户在 App 中加入词库，不把建议已提交说成词库已更新。
 
 ## 划分章节

@@ -47,8 +47,12 @@ def render_context(context, max_screen=60):
     output = context.get("output")
     output = {} if output is None else require_type(output, dict, "output")
 
-    word_count = sum(len(object_rows(u["words"], f"utterances[{i}].words"))
-                     for i, u in enumerate(utterances) if u.get("words") is not None)
+    word_count = sum(
+        len(object_rows(u["words"], f"utterances[{i}].words"))
+        if u.get("words") is not None
+        else (u["wordCount"] if type(u.get("wordCount")) is int and u["wordCount"] >= 0 else 0)
+        for i, u in enumerate(utterances)
+    )
     lines = [
         f"# {context.get('title', 'Untitled')}",
         (

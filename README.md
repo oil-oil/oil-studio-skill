@@ -30,6 +30,8 @@ Proofread this project’s captions, translate them into English, and export an 
 
 ## What it can do
 
+[Skill 0.17.0](oil-studio/en/SKILL.en.md) requires Oil Studio 0.3.74 on Mac or 0.3.74-beta.1 on Windows. Ask for 3D tilt, a loupe or a spotlight. The Agent can also guide you through portrait layouts, recording B-roll and moving imported clips between tracks. Bold and 25° tilt require a later client release.
+
 - **Voice-over editing:** remove retakes, slips, abandoned sentences, and extra pauses.
 - **Captions & AI narration:** generate captions, fix misheard words, names, capitalization, and line breaks, translate them into English, synthesize AI voice-over narration aligned to captions, and add chapter progress to longer videos.
 - **Demo recording:** the agent operates an app or webpage while Oil Studio records only the window you choose.
@@ -145,6 +147,8 @@ The Skill is open source under the [MIT License](LICENSE). The Oil Studio app is
 ```
 
 ## 能做什么
+
+[Skill 0.17.0](oil-studio/SKILL.md) 最低要求 Mac 客户端 0.3.74 或 Windows 客户端 0.3.74-beta.1。可以让 Agent 添加 3D 倾斜、放大镜和聚光灯，也可以跟随指引在编辑器里调整人像布局、录一段替换画面或跨轨移动导入的视频。强倾斜和 25° 上限需等后续客户端发布。
 
 - **精剪口播**：删重说、口误、说到一半放弃的话和多余的停顿。
 - **字幕与 AI 配音**：生成字幕，校对错词、专有名词、大小写和断行，翻译成英文，按字幕时间轴合成 AI 配音；长视频可顺便生成章节进度。

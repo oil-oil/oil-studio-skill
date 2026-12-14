@@ -28,6 +28,8 @@ Proofread this project’s captions, translate them into English, and export an 
 
 ## What it can do
 
+[Skill 0.17.0](oil-studio/en/SKILL.en.md) requires Oil Studio 0.3.74 on Mac or 0.3.74-beta.1 on Windows. Ask for 3D tilt, a loupe or a spotlight. The Agent can also guide you through portrait layouts, recording B-roll and moving imported clips between tracks. Bold and 25° tilt require a later client release.
+
 - **Voice-over editing:** remove retakes, slips, abandoned sentences, and extra pauses.
 - **Captions & narration:** generate captions, fix misheard words, names, capitalization, and line breaks, translate them into English, synthesize AI voice-over narration, and add chapter progress to longer videos.
 - **Demo recording:** the agent operates an app or webpage while Oil Studio records only the window you choose.
