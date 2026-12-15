@@ -57,7 +57,7 @@ The output cursor comes from your reports, not the real mouse. Before each click
 | `NO_RECORDING` | Run `oilstudio record status` and inspect `last`. |
 | `SOURCE_NOT_FOUND` | The window closed or changed; rerun `record sources`. |
 | `APP_REQUIRED` | Launch Oil Studio (`open -a "Oil Studio"` on macOS, or from the Start Menu / install path on Windows) and retry once. |
-| `PERMISSION_REQUIRED` | Report `message` and `hint`, then stop. On macOS, ask the user to grant missing Screen Recording/Accessibility access in System Settings or the app’s permissions page; on Windows, ask the user to accept the in-app Agent recording consent prompt; if a terminal or AI sandbox blocked local access, ask the user to allow running `oilstudio` outside the sandbox instead of reopening the app; if it says the app was moved or deleted, ask the user to quit Oil Studio and open it again from Applications or its install location. |
+| `PERMISSION_REQUIRED` | Relay `message` and `hint` verbatim. If a sandbox blocks local access, do not just say “blocked by policy”. Explain how to run `oilstudio` outside the sandbox in the current AI tool. In Codex, approve the request or switch to Full Access. In Claude Code, allow the request or add `oilstudio` to the allowlist. Do not reopen the app for a sandbox block. For other errors, ask the user to grant Screen Recording or Accessibility access on macOS, accept the in-app Agent recording prompt on Windows, or reopen Oil Studio from Applications or its install location if it was moved or deleted. Stop until resolved. |
 
 If your control tool fails and cannot continue, run `oilstudio record stop` or `--discard`; never leave recording running.
 
@@ -144,7 +144,7 @@ Supported actions are `open:{url}`, `click` / `move` with `selector` or window-r
 
 The script applies optional settings, builds a fingerprinted zoom proposal and runs `plan validate` / `plan submit`, and leaves captions off by default (it calls `subtitles apply` and burns captions on `--export` only when the user explicitly requests captions and `settings.subtitles.enabled` is set to `true` alongside nonempty beat `subtitle` text; otherwise `--export` uses `--subtitles none`). If any change was not directly applied, it records the pending result and skips export. On failure, it attempts to discard an unfinished take. `--dry-run` validates the playbook without opening a browser or starting recording; `--out-report` writes source matching, cue ranges, proposals, and export status.
 
-`PERMISSION_REQUIRED` means recording or Accessibility permission is missing, or the app needs to be reopened (see the error table above). Ambiguous windows, occluded targets, and rejected geometry changes return `VALIDATION_FAILED`.
+`PERMISSION_REQUIRED` means a sandbox blocked local access, recording or Accessibility permission is missing, or the app needs to be reopened (see the error table above). Ambiguous windows, occluded targets, and rejected geometry changes return `VALIDATION_FAILED`.
 
 `--inspect <url>` opens an isolated stage, waits for the page to settle, and returns viewport, scroll container, and interactive element details with selectors and positions; no playbook is needed. `--rehearse` runs actions in order and checks zoom selectors in the stage without recording. Page actions still take effect; use it only on pages where those actions are permitted.
 

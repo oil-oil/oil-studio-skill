@@ -66,7 +66,7 @@
 | `NO_RECORDING` | 当前没有你发起的录制。运行 `oilstudio record status` 看 `last` 里有没有刚才的结果 |
 | `SOURCE_NOT_FOUND` | 窗口已经关闭或换了。重新运行 `record sources` |
 | `APP_REQUIRED` | Oil Studio 没有运行。macOS 运行 `open -a "Oil Studio"`，Windows 从开始菜单或安装路径启动后重试一次 |
-| `PERMISSION_REQUIRED` | 把 `message` 和 `hint` 告诉用户后停止：macOS 缺屏幕录制/辅助功能授权时请用户在系统或 App 权限页授权；Windows 弹出应用内 Agent 录制授权提示时请用户点击「允许」；提示沙箱限制本机连接时请用户允许在沙箱外运行 `oilstudio`（不要重开 App）；提示 App 已被移动或删除时，请用户退出 Oil Studio，再从“应用程序”文件夹或安装位置重新打开 |
+| `PERMISSION_REQUIRED` | 必须把 `message` 和 `hint` 原样转告用户。若沙箱阻止本机连接，不能只说「被权限策略拦截」。按当前 AI 说明如何在沙箱外运行 `oilstudio`。Codex 请求时点「批准」，或切到「完全访问」。Claude Code 请求时选「允许」，或把 `oilstudio` 加入允许列表。沙箱拦截时无需重开 App。其他情况按提示处理，macOS 缺屏幕录制或辅助功能权限时请用户在系统或 App 权限页授权，Windows 弹出 Agent 录制授权时请用户点「允许」，App 被移动或删除时请用户退出后从「应用程序」或安装位置重新打开。停止操作，等待用户处理。 |
 
 你的工具中途失败、无法继续操作时，先运行 `oilstudio record stop`（或 `--discard`），不要让录制一直开着。
 
@@ -172,7 +172,7 @@ Playbook JSON 形状如下：
 - **补画面（`attach`）**：给口播工程补一段网页操作时，在顶层加 `"attach": {"project": "<口播工程>", "atOutputMs": <这段开始的成片毫秒>, "durationMs": <可选，这段录多久>, "plan": <可选，未提交的精剪方案>, "replaceUntilOutputMs": <可选，重录时这段结束的成片毫秒>}`。脚本用 `record start --into … --at-output-ms …` 录制（有 `plan` 时加 `--plan`，`atOutputMs` 与词的时间都按方案剪后的时间算；有 `replaceUntilOutputMs` 时加 `--replace-until-output-ms`，先清掉这段里的旧片段；有 `plan` 和 `durationMs` 而没写 `replaceUntilOutputMs` 时，自动用 `atOutputMs + durationMs` 作终点），停止后片段直接挂到口播上；报告的 `planProjection` 是换算结果；不提交删空档、字幕、章节和转场，也不能加 `--export`（全部补完后再对口播工程导出）。动作可以加 `atMs`：录制开始后第几毫秒执行这一步，脚本按录制时钟等到那一刻，用来让点击落在讲到它的时候（`atMs = 词的 outputStartMs − atOutputMs`）。首拍的开场 `open` 在录制开始前执行，不能带 `atMs`；设了 `durationMs` 时，最后一步之后会录到这个时长再停止。缩放按这段录制在工程里的源时间提交。带 `atMs` 的点击、悬停和输入会在等待前先滚到目标、量好位置，到点后直接申报并执行，所以到那一刻页面要已经稳定（图片懒加载、动画未完时在前面加 `wait`）。报告的 `timedActions` 列出每步计划的 `atMs` 和实际申报的 `declaredMs`（都是这段录制开始后的毫秒）；相差超过约 100 毫秒时，调整 `atMs` 后重录这一段。
 - `--dry-run` 只验证 JSON 字段与结构，不启动浏览器、App 或录制。`--out-report` 可写出匹配窗口、字幕源时间、缩放方案、提案回执和导出结果。
 
-`PERMISSION_REQUIRED` 表示缺少录制或辅助功能授权，或 App 需要重新打开（见“出错时”）；窗口匹配不唯一、目标被遮挡或窗口拒绝调整返回 `VALIDATION_FAILED`。
+`PERMISSION_REQUIRED` 表示沙箱限制了本机连接、缺少录制或辅助功能授权，或 App 需要重新打开（见“出错时”）；窗口匹配不唯一、目标被遮挡或窗口拒绝调整返回 `VALIDATION_FAILED`。
 
 `--inspect <url>` 打开独立舞台并等待页面稳定，输出视口、可滚动容器和交互元素的选择器与位置；无需 Playbook。`--rehearse` 在独立舞台按顺序运行所有动作并检查缩放选择器，不启动录制；页面动作仍会产生实际效果，请只对允许操作的页面使用。
 

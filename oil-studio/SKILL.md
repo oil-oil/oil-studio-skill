@@ -2,7 +2,7 @@
 name: oil-studio
 description: "Record and edit local macOS and Windows Oil Studio projects: demos, fine cuts, 3D tilt, loupes, spotlights, portrait layouts, B-roll, overlays, redactions, captions, chapters, narration, and MP4/MOV/M4V clip import. 用 Oil Studio 录制与剪辑本机录屏工程、调整 3D 倾斜、放大镜、聚光灯、人像轨和替换画面、导入视频切片段与导出成片；提到 Oil Studio 或录屏工程时使用，不用于普通视频快剪或直接修改工程包文件。"
 metadata:
-  version: 0.17.0
+  version: 0.17.1
   minAppVersion: 0.3.74
 ---
 
@@ -20,7 +20,7 @@ For an English conversation, read [the English workflow](en/SKILL.en.md) and fol
 
 | 差异项 | macOS | Windows |
 | --- | --- | --- |
-| 版本检查 | `OILSTUDIO_SKILL_VERSION=0.17.0 oilstudio status` | PowerShell：`$env:OILSTUDIO_SKILL_VERSION='0.17.0'; oilstudio status` |
+| 版本检查 | `OILSTUDIO_SKILL_VERSION=0.17.1 oilstudio status` | PowerShell：`$env:OILSTUDIO_SKILL_VERSION='0.17.1'; oilstudio status` |
 | 缺少命令行安装 | `curl -fsSL https://studio.oiloil.org/agent/install.sh \| sh` 或 Oil Studio「设置 › AI Agent」点「安装」 | Oil Studio「设置 › AI Agent」点「安装」（安装到 `%USERPROFILE%\.local\bin\oilstudio.exe`） |
 | 启动应用 | `open -a "Oil Studio"` | 从开始菜单或安装路径启动 `Oil Studio` |
 | 运行内置 Python 脚本 | `python3 -B "<Skill目录>/scripts/..."` | `py -3 -B "<Skill目录>\scripts\..."` |
@@ -32,7 +32,7 @@ For an English conversation, read [the English workflow](en/SKILL.en.md) and fol
 
 本版 Skill 最低要求 macOS 客户端 0.3.74 或 Windows 客户端 0.3.74-beta.1。即使 Skill 兼容，也要核对 `app.version`。缺失时请用户打开客户端后重查，版本过低请先升级。强倾斜与 25° 需要后续版本。
 
-1. 用本文件 frontmatter 的 `metadata.version` 运行版本检查（macOS 运行 `OILSTUDIO_SKILL_VERSION=0.17.0 oilstudio status`，Windows PowerShell 运行 `$env:OILSTUDIO_SKILL_VERSION='0.17.0'; oilstudio status`）。
+1. 用本文件 frontmatter 的 `metadata.version` 运行版本检查（macOS 运行 `OILSTUDIO_SKILL_VERSION=0.17.1 oilstudio status`，Windows PowerShell 运行 `$env:OILSTUDIO_SKILL_VERSION='0.17.1'; oilstudio status`）。
    - 命令不存在：
      - macOS：运行 Oil Studio 官网的安装脚本 `curl -fsSL https://studio.oiloil.org/agent/install.sh | sh`，运行前告诉用户这是在安装 Oil Studio 命令行。Mac App Store 版会直接装好，装好后重新运行这一步；脚本提示官网版自带命令行时，请用户在 Oil Studio「设置 › AI Agent」里点「安装」，然后停止；提示没有找到 Oil Studio 或版本还不支持时，把提示转告用户并停止。
      - Windows：请用户在 Oil Studio「设置 › AI Agent」里点「安装」（会将命令行装到 `%USERPROFILE%\.local\bin\oilstudio.exe`），装好并确认 PATH 生效后重新运行这一步；未安装 Oil Studio 时请用户先安装并停止。
@@ -50,7 +50,7 @@ For an English conversation, read [the English workflow](en/SKILL.en.md) and fol
    - `SKILL_OUTDATED`：立即停止重试，把 `message` 和 `hint` 告诉用户。
    - `CLI_UPDATE_REQUIRED`：Oil Studio 更新过，命令行还是旧版本。运行第 1 步的安装命令，再重试一次。
    - `APP_NOT_INSTALLED`：本机没有安装 Oil Studio，请用户先安装，然后停止。
-   - `PERMISSION_REQUIRED`：把 `message` 和 `hint` 告诉用户后停止。它写明了缺哪项授权（旧版 Oil Studio 里也可能是用户在授权框里选了取消）；如果提示当前终端或 AI 沙箱限制了本机连接权限，请用户允许在沙箱外运行 `oilstudio`，不要试图通过 `open -a "Oil Studio"` 重开 App 或在沙箱内重试。
+   - `PERMISSION_REQUIRED`：必须把 `message` 和 `hint` 原样转告用户。若沙箱阻止本机连接，不能只说「被权限策略拦截」。按当前 AI 说明如何在沙箱外运行 `oilstudio`。Codex 请求时点「批准」，或切到「完全访问」。Claude Code 请求时选「允许」，或把 `oilstudio` 加入允许列表。沙箱拦截时不要重开 Oil Studio 或在沙箱内重试。停止操作，等用户处理后再从这一步继续。
    - `needs_import`：路径不是 Oil Studio 工程，按上一步先 import。
    - `UNSUPPORTED_MEDIA`：视频格式或编码不支持、没有画面，或受版权保护；把 `message` 告诉用户，不要换参数重试。
    - `read_only`：工程由更新版本的 Oil Studio 创建，只能读取和导出；不要提交修改，请用户先升级 Oil Studio。
@@ -109,7 +109,7 @@ For an English conversation, read [the English workflow](en/SKILL.en.md) and fol
    - **画布比例与可读性守卫**：先核对目标工程的 `canvasAspect` 与 `screenFraming`，让被录窗口或区域的比例与目标画布一致（例如 `4:3` 工程直接录 `4:3` 窗口，不要把 `16:9` 塞进 `4:3` 导致双重黑边和字迹模糊）；高分屏上优先把窗口逻辑宽度控制在约 `1000–1280` DIP；工程本身已有画布壁纸/留白时，只录应用窗口本身，不要额外套一层桌面壁纸边框。启动 Chrome/Edge 演示时使用干净临时配置目录或加 `--disable-session-crashed-bubble` 与干净的 `Preferences`，避免出现「要恢复页面吗？」气泡。
 3. 运行 `oilstudio record sources`，按 `app` 和 `title` 找到要录的那个窗口，记下 `id`。
    - 录制权限只能由用户授予：macOS 需授予 Oil Studio 屏幕录制（以及可选的辅助功能）权限，不要去改系统设置；Windows 或旧版 macOS 首次录制会在应用内弹出 Agent 录制授权提示，命令会等待用户点「允许」，不要自己去点。
-   - 返回 `PERMISSION_REQUIRED`：把 `message` 和 `hint` 原样告诉用户（它写明了缺哪一项授权、是否被沙箱拦住本机连接，或者 App 需要重新打开），这一轮到此停止。用户处理完后再从这一步重新开始。
+   - 返回 `PERMISSION_REQUIRED`：必须把 `message` 和 `hint` 原样转告用户。若沙箱阻止本机连接，不能只说「被权限策略拦截」。按当前 AI 说明如何在沙箱外运行 `oilstudio`。Codex 请求时点「批准」，或切到「完全访问」。Claude Code 请求时选「允许」，或把 `oilstudio` 加入允许列表。沙箱拦截时不要重开 Oil Studio 或在沙箱内重试。停止操作，等用户处理后再从这一步继续。
    - 有多个窗口都像目标：列出来请用户选。只录用户要的那个窗口；用户没说录整块屏幕就不要选屏幕。
 4. 可先运行 `oilstudio record prepare --source <id> --size 1280x800 --center --activate` 调整窗口；`--position X,Y` 与 `--center` 二选一。也可将这些参数直接加到 `record start`。macOS 调整外部窗口需要辅助功能权限。
 5. 运行 `oilstudio record start --source <id>`。默认不录麦克风、摄像头和系统声音（用户明确要求时才加 `--microphone`、`--camera`、`--system-audio`），并**默认保留自动缩放与点击波纹**以发挥录屏演示优势。新版本还支持在开录时指定 `--default-zoom-level <倍率>`、`--crop <x,y,w,h>`、`--preset <预设>`、`--directory <目录>`，以及仅在用户明确要求关闭时使用的 `--no-auto-zoom` / `--no-click-ripple`（若旧版 CLI 不支持这些参数，录完后改用 `settings apply` 或 `plan submit` 调整）。
