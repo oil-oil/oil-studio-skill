@@ -2,7 +2,7 @@
 name: oil-studio
 description: "Record and edit local macOS and Windows Oil Studio projects: demos, fine cuts, 3D tilt, loupes, spotlights, portrait layouts, B-roll, overlays, redactions, captions, chapters, narration, and MP4/MOV/M4V clip import. 用 Oil Studio 录制与剪辑本机录屏工程、调整 3D 倾斜、放大镜、聚光灯、人像轨和替换画面、导入视频切片段与导出成片；提到 Oil Studio 或录屏工程时使用，不用于普通视频快剪或直接修改工程包文件。"
 metadata:
-  version: 0.17.0
+  version: 0.17.1
   minAppVersion: 0.3.74
 ---
 
@@ -20,7 +20,7 @@ Branch by platform at entry; the rest of the editing, captioning, proposal, and 
 
 | Platform difference | macOS | Windows |
 | --- | --- | --- |
-| Version check | `OILSTUDIO_SKILL_VERSION=0.17.0 oilstudio status` | PowerShell: `$env:OILSTUDIO_SKILL_VERSION='0.17.0'; oilstudio status` |
+| Version check | `OILSTUDIO_SKILL_VERSION=0.17.1 oilstudio status` | PowerShell: `$env:OILSTUDIO_SKILL_VERSION='0.17.1'; oilstudio status` |
 | Missing CLI install | `curl -fsSL https://studio.oiloil.org/agent/install.sh \| sh` or Settings › AI Agent → Install | Settings › AI Agent → Install (installs to `%USERPROFILE%\.local\bin\oilstudio.exe`) |
 | Launch app | `open -a "Oil Studio"` | Start Menu or install path (`Oil Studio`) |
 | Run bundled Python scripts | `python3 -B "<skill-dir>/scripts/..."` | `py -3 -B "<skill-dir>\scripts\..."` |
@@ -32,7 +32,7 @@ Branch by platform at entry; the rest of the editing, captioning, proposal, and 
 
 This Skill requires Oil Studio 0.3.74 on macOS or 0.3.74-beta.1 on Windows. Check `app.version` even when the Skill is compatible. If missing, open the client and check again. If older, request an update. Bold and 25° need a later release.
 
-1. Run the version check using this file's frontmatter `metadata.version` (`OILSTUDIO_SKILL_VERSION=0.17.0 oilstudio status` on macOS, or `$env:OILSTUDIO_SKILL_VERSION='0.17.0'; oilstudio status` in Windows PowerShell).
+1. Run the version check using this file's frontmatter `metadata.version` (`OILSTUDIO_SKILL_VERSION=0.17.1 oilstudio status` on macOS, or `$env:OILSTUDIO_SKILL_VERSION='0.17.1'; oilstudio status` in Windows PowerShell).
    - If the command is missing:
      - On macOS, run the installer from the Oil Studio website, `curl -fsSL https://studio.oiloil.org/agent/install.sh | sh`, and first tell the user that it installs the Oil Studio command line. The Mac App Store edition installs directly; run this step again afterward. If the installer says the website edition includes the command line, ask the user to choose Install in Settings › AI Agent in Oil Studio, then stop. If it says Oil Studio isn't installed or this version isn't supported yet, report that to the user and stop.
      - On Windows, ask the user to open Settings › AI Agent in Oil Studio and choose Install (which installs `%USERPROFILE%\.local\bin\oilstudio.exe`), then rerun this step once PATH is updated. If Oil Studio isn't installed, ask the user to install it and stop.
@@ -50,7 +50,7 @@ This Skill requires Oil Studio 0.3.74 on macOS or 0.3.74-beta.1 on Windows. Chec
    - `SKILL_OUTDATED`: stop retrying immediately and report `message` and `hint` to the user.
    - `CLI_UPDATE_REQUIRED`: Oil Studio was updated but the command line is older. Run the installer from step 1, then retry once.
    - `APP_NOT_INSTALLED`: Oil Studio isn't installed on this machine. Ask the user to install it, then stop.
-   - `PERMISSION_REQUIRED`: report `message` and `hint`, then stop. It names the missing access (or, in older versions of Oil Studio, says the user canceled the access request); if it says the terminal or AI sandbox blocked local access, ask the user to allow running `oilstudio` outside the sandbox instead of trying `open -a "Oil Studio"` or retrying inside the sandbox.
+   - `PERMISSION_REQUIRED`: Relay `message` and `hint` verbatim. If a sandbox blocks local access, do not just say “blocked by policy”. Explain how to run `oilstudio` outside the sandbox in the current AI tool. In Codex, approve the request or switch to Full Access. In Claude Code, allow the request or add `oilstudio` to the allowlist. Do not reopen Oil Studio or retry inside the sandbox. Stop and resume at this step once the user resolves the issue.
    - `needs_import`: import first as above.
    - `UNSUPPORTED_MEDIA`: the video's format or codec isn't supported, it has no picture, or it's copy-protected. Report `message` to the user; don't retry with other options.
    - `read_only`: a newer version created the project. Read and export only; ask the user to update before submitting changes.
@@ -109,7 +109,7 @@ For multi-step web demonstrations that need beat-aligned zooms or analysis cards
    - **Canvas-aspect and readability guard**: Read the target project's `canvasAspect` and `screenFraming` before capturing. Match the capture window or region aspect ratio to the target canvas (for example, capture a `4:3` window for a `4:3` project rather than `16:9` inside `4:3`, which causes double letterboxing and unreadable text), target roughly `1000–1280` logical DIP width on HiDPI displays, and avoid capturing an extra desktop wallpaper border when the project already adds canvas wallpaper/padding. When launching Chrome/Edge for demos, use a clean temp profile or `--disable-session-crashed-bubble` with clean `Preferences` so "Restore pages?" bubbles never appear.
 3. Run `oilstudio record sources`, identify the window by `app` and `title`, and keep its `id`.
    - Only the user may grant recording access: macOS Screen Recording (and optional Accessibility) permissions in System Settings, or the in-app Agent recording consent prompt on Windows and older macOS builds—never change system settings or click consent dialogs yourself.
-   - On `PERMISSION_REQUIRED`, report `message` and `hint`, then stop; they name the missing access, note if a sandbox blocked local access, or say the app needs to be reopened. Resume from this step after the user resolves it.
+   - On `PERMISSION_REQUIRED`: Relay `message` and `hint` verbatim. If a sandbox blocks local access, do not just say “blocked by policy”. Explain how to run `oilstudio` outside the sandbox in the current AI tool. In Codex, approve the request or switch to Full Access. In Claude Code, allow the request or add `oilstudio` to the allowlist. Do not reopen Oil Studio or retry inside the sandbox. Stop and resume at this step once the user resolves the issue.
    - Ask if multiple windows fit. Record only the requested window; choose a display only when explicitly requested.
 4. Optionally run `oilstudio record prepare --source <id> --size 1280x800 --center --activate`; use either `--position X,Y` or `--center`. The same options work on `record start`. Adjusting an external window on macOS requires Accessibility access.
 5. Run `oilstudio record start --source <id>`. Microphone, camera, and system audio remain off unless explicitly requested with `--microphone`, `--camera`, or `--system-audio`, while **automatic zoom and click ripples stay on by default** to keep demonstrations clear and readable. Newer builds also support capture-time `--default-zoom-level <level>`, `--crop <x,y,w,h>`, `--preset <preset>`, `--directory <folder>`, and opt-out `--no-auto-zoom` / `--no-click-ripple` when explicitly requested (if an older CLI rejects these flags, apply settings or zoom edits after stopping).
