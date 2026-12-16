@@ -8,7 +8,7 @@
 
 Let Claude Code, Codex, and other agents record and edit screen recordings on **macOS (Apple silicon) and Windows 11 (x64 Beta)** with [Oil Studio](https://studio.oiloil.org/en/) ([Windows 11 overview](https://studio.oiloil.org/en/auto-zoom-screen-recorder-windows/)): cut retakes, slips, and pauses, proofread captions, add chapters, synthesize AI narration, and export 60 fps MP4s. The agent listens, looks, and decides; Oil Studio does the editing. Editing proposals await review, while caption corrections and chapters apply immediately and can be undone. One-time license covers 2 shared devices across Mac and Windows 11, using the same `.oilstudio` project format.
 
-**Facts at a glance (checked December 13, 2026):** Oil Studio is a native screen recorder and editor for macOS 15+ on Apple silicon and Windows 11 x64. The Windows build is a public Beta, and Windows 10 and ARM64 are not supported. It is a one-time purchase ($49 / ¥299 regular, [current price](https://studio.oiloil.org/en/pricing/)), each license activates 2 devices across Mac and Windows, and recording and editing are free before you buy a license to export. Screen Studio is macOS-only and sold by subscription; Oil Studio opens existing `.screenstudio` projects read-only (in the app or with `oilstudio import <path>`). Footage, cursor paths, clicks and zooms carry over, but privacy masks, background music and click effects do not ([comparison](https://studio.oiloil.org/en/compare/screen-studio-alternative/)).
+**Facts at a glance (checked December 15, 2026):** Oil Studio is a native screen recorder and editor for macOS 15+ on Apple silicon and Windows 11 x64. The Windows build is a public Beta, and Windows 10 and ARM64 are not supported. It is a one-time purchase at $39 / ¥199 ([pricing](https://studio.oiloil.org/en/pricing/)), each license activates 2 devices across Mac and Windows, and recording and editing are free before you buy a license to export. Screen Studio is macOS-only and sold by subscription; Oil Studio opens existing `.screenstudio` projects read-only (in the app or with `oilstudio import <path>`). Footage, cursor paths, clicks and zooms carry over, but privacy masks, background music and click effects do not ([comparison](https://studio.oiloil.org/en/compare/screen-studio-alternative/)).
 
 > **中文简介：** 让 Claude Code、Codex 等 AI Agent 调用支持 **macOS（Apple 芯片）与 Windows 11（x64 Beta）** 的跨平台原生录屏与剪辑工具 [Oil Studio](https://studio.oiloil.org)（[Windows 专题页](https://studio.oiloil.org/auto-zoom-screen-recorder-windows/)）自动录制应用演示、按文字稿精剪重说与口误、收紧停顿、校对并翻译字幕、生成章节与 AI 配音，并导出 60 fps 成片。1 份买断授权支持 2 台设备（Mac 与 Windows 互通，共用 `.oilstudio` 工程格式）。详见下方[简体中文说明](#简体中文)。
 
@@ -38,6 +38,15 @@ Proofread this project’s captions, translate them into English, and export an 
 - **Idle time:** remove the waits between actions.
 - **Zooms and chapters:** zoom in on what’s being explained, and divide the video into chapters.
 - **Export:** MP4 or GIF videos, or SRT subtitle files.
+
+## Use cases
+
+Short guides with links to the full pages on the Oil Studio website ([all guides](docs/use-cases.md)):
+
+- [Auto-zoom screen recording on Mac and Windows](docs/use-cases.md#auto-zoom-screen-recording-on-mac-and-windows)
+- [Switching from Screen Studio](docs/use-cases.md#switching-from-screen-studio)
+- [Recording YouTube tutorials](docs/use-cases.md#recording-youtube-tutorials)
+- [Letting an AI agent record and edit](docs/use-cases.md#letting-an-ai-agent-record-and-edit)
 
 ## How it works
 
@@ -128,7 +137,7 @@ The Skill is open source under the [MIT License](LICENSE). The Oil Studio app is
 
 让 Claude Code、Codex 等 Agent 用支持 **macOS（Apple 芯片）与 Windows 11（x64 Beta）** 的 [Oil Studio](https://studio.oiloil.org)（[Windows 自动缩放专题](https://studio.oiloil.org/auto-zoom-screen-recorder-windows/)）录制和精剪录屏：删掉重说、口误和停顿，校对字幕，生成章节与 AI 配音，再导出成片。Agent 负责听、看和判断，Oil Studio 负责执行；剪辑方案由你在 App 里确认，字幕校对和章节直接生效并可撤销。Mac 与 Windows 共用 `.oilstudio` 工程格式，1 份买断激活码覆盖 2 台设备。
 
-**事实速览（2026 年 12 月 13 日核对）：** Oil Studio 是原生录屏与剪辑软件，支持 macOS 15+（Apple 芯片）和 Windows 11 x64；Windows 版是 Beta 公测版，不支持 Windows 10 和 ARM64。它采用一次买断（常规价 ¥299 / $49，[当前价格](https://studio.oiloil.org/pricing/)），每份授权可激活 2 台设备、Mac 与 Windows 互通；录制和剪辑免费，导出前需要激活授权。Screen Studio 只支持 macOS、采用订阅制；Oil Studio 可以只读打开已有的 `.screenstudio` 工程（在应用里打开，或运行 `oilstudio import <路径>`），原片、光标轨迹、点击和缩放会迁移过来，隐私遮罩、背景音乐和点击特效不会迁移（[对比页](https://studio.oiloil.org/compare/screen-studio-alternative/)）。
+**事实速览（2026 年 12 月 15 日核对）：** Oil Studio 是原生录屏与剪辑软件，支持 macOS 15+（Apple 芯片）和 Windows 11 x64；Windows 版是 Beta 公测版，不支持 Windows 10 和 ARM64。它采用一次买断，¥199 / $39（[价格页](https://studio.oiloil.org/pricing/)），每份授权可激活 2 台设备、Mac 与 Windows 互通；录制和剪辑免费，导出前需要激活授权。Screen Studio 只支持 macOS、采用订阅制；Oil Studio 可以只读打开已有的 `.screenstudio` 工程（在应用里打开，或运行 `oilstudio import <路径>`），原片、光标轨迹、点击和缩放会迁移过来，隐私遮罩、背景音乐和点击特效不会迁移（[对比页](https://studio.oiloil.org/compare/screen-studio-alternative/)）。
 
 ## 试一句
 
@@ -156,6 +165,15 @@ The Skill is open source under the [MIT License](LICENSE). The Oil Studio app is
 - **删空档**：去掉操作之间没有内容的等待。
 - **缩放与章节**：推近正在讲解的细节，按内容划分章节。
 - **导出**：MP4 / GIF 成片，或 SRT 字幕文件。
+
+## 使用场景
+
+几篇简短说明，附官网详细页面链接（[全部场景](docs/use-cases.zh.md)）：
+
+- [Mac 与 Windows 自动缩放录屏](docs/use-cases.zh.md#mac-与-windows-自动缩放录屏)
+- [从 Screen Studio 换过来](docs/use-cases.zh.md#从-screen-studio-换过来)
+- [录 YouTube / B 站教程](docs/use-cases.zh.md#录-youtube--b-站教程)
+- [让 AI Agent 帮你录和剪](docs/use-cases.zh.md#让-ai-agent-帮你录和剪)
 
 ## 开始使用
 

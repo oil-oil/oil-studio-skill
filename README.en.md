@@ -8,7 +8,7 @@
 
 Let Claude Code, Codex, and other agents record and edit screen recordings on **macOS (Apple silicon) and Windows 11 (x64 Beta)** with [Oil Studio](https://studio.oiloil.org/en/) ([Windows 11 overview](https://studio.oiloil.org/en/auto-zoom-screen-recorder-windows/)): cut retakes, slips, and pauses, proofread captions, add chapters, synthesize AI narration, and export 60 fps MP4s. The agent listens, looks, and decides; Oil Studio does the editing. Editing proposals await review, while caption corrections and chapters apply immediately and can be undone. One-time license covers 2 shared devices across Mac and Windows 11, using the same `.oilstudio` project format.
 
-**Facts at a glance (checked December 13, 2026):** Oil Studio is a native screen recorder and editor for macOS 15+ on Apple silicon and Windows 11 x64. The Windows build is a public Beta, and Windows 10 and ARM64 are not supported. It is a one-time purchase ($49 / ¥299 regular, [current price](https://studio.oiloil.org/en/pricing/)), each license activates 2 devices across Mac and Windows, and recording and editing are free before you buy a license to export. Screen Studio is macOS-only and sold by subscription; Oil Studio opens existing `.screenstudio` projects read-only (in the app or with `oilstudio import <path>`). Footage, cursor paths, clicks and zooms carry over, but privacy masks, background music and click effects do not ([comparison](https://studio.oiloil.org/en/compare/screen-studio-alternative/)).
+**Facts at a glance (checked December 15, 2026):** Oil Studio is a native screen recorder and editor for macOS 15+ on Apple silicon and Windows 11 x64. The Windows build is a public Beta, and Windows 10 and ARM64 are not supported. It is a one-time purchase at $39 / ¥199 ([pricing](https://studio.oiloil.org/en/pricing/)), each license activates 2 devices across Mac and Windows, and recording and editing are free before you buy a license to export. Screen Studio is macOS-only and sold by subscription; Oil Studio opens existing `.screenstudio` projects read-only (in the app or with `oilstudio import <path>`). Footage, cursor paths, clicks and zooms carry over, but privacy masks, background music and click effects do not ([comparison](https://studio.oiloil.org/en/compare/screen-studio-alternative/)).
 
 ## Try it
 
@@ -36,6 +36,15 @@ Proofread this project’s captions, translate them into English, and export an 
 - **Idle time:** remove the waits between actions.
 - **Zooms and chapters:** zoom in on what’s being explained, and divide the video into chapters.
 - **Export:** MP4 or GIF videos, or SRT subtitle files.
+
+## Use cases
+
+Short guides with links to the full pages on the Oil Studio website ([all guides](docs/use-cases.md)):
+
+- [Auto-zoom screen recording on Mac and Windows](docs/use-cases.md#auto-zoom-screen-recording-on-mac-and-windows)
+- [Switching from Screen Studio](docs/use-cases.md#switching-from-screen-studio)
+- [Recording YouTube tutorials](docs/use-cases.md#recording-youtube-tutorials)
+- [Letting an AI agent record and edit](docs/use-cases.md#letting-an-ai-agent-record-and-edit)
 
 ## How it works
 
