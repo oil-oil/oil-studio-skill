@@ -2,7 +2,7 @@
 name: oil-studio
 description: "Record and edit local macOS and Windows Oil Studio projects: demos, fine cuts, 3D tilt, loupes, spotlights, portrait layouts, B-roll, overlays, redactions, captions, chapters, narration, and MP4/MOV/M4V clip import. 用 Oil Studio 录制与剪辑本机录屏工程、调整 3D 倾斜、放大镜、聚光灯、人像轨和替换画面、导入视频切片段与导出成片；提到 Oil Studio 或录屏工程时使用，不用于普通视频快剪或直接修改工程包文件。"
 metadata:
-  version: 0.17.1
+  version: 0.17.2
   minAppVersion: 0.3.74
 ---
 
@@ -20,7 +20,7 @@ For an English conversation, read [the English workflow](en/SKILL.en.md) and fol
 
 | 差异项 | macOS | Windows |
 | --- | --- | --- |
-| 版本检查 | `OILSTUDIO_SKILL_VERSION=0.17.1 oilstudio status` | PowerShell：`$env:OILSTUDIO_SKILL_VERSION='0.17.1'; oilstudio status` |
+| 版本检查 | `OILSTUDIO_SKILL_VERSION=0.17.2 oilstudio status` | PowerShell：`$env:OILSTUDIO_SKILL_VERSION='0.17.2'; oilstudio status` |
 | 缺少命令行安装 | `curl -fsSL https://studio.oiloil.org/agent/install.sh \| sh` 或 Oil Studio「设置 › AI Agent」点「安装」 | Oil Studio「设置 › AI Agent」点「安装」（安装到 `%USERPROFILE%\.local\bin\oilstudio.exe`） |
 | 启动应用 | `open -a "Oil Studio"` | 从开始菜单或安装路径启动 `Oil Studio` |
 | 运行内置 Python 脚本 | `python3 -B "<Skill目录>/scripts/..."` | `py -3 -B "<Skill目录>\scripts\..."` |
@@ -32,7 +32,7 @@ For an English conversation, read [the English workflow](en/SKILL.en.md) and fol
 
 本版 Skill 最低要求 macOS 客户端 0.3.74 或 Windows 客户端 0.3.74-beta.1。即使 Skill 兼容，也要核对 `app.version`。缺失时请用户打开客户端后重查，版本过低请先升级。强倾斜与 25° 需要后续版本。
 
-1. 用本文件 frontmatter 的 `metadata.version` 运行版本检查（macOS 运行 `OILSTUDIO_SKILL_VERSION=0.17.1 oilstudio status`，Windows PowerShell 运行 `$env:OILSTUDIO_SKILL_VERSION='0.17.1'; oilstudio status`）。
+1. 用本文件 frontmatter 的 `metadata.version` 运行版本检查（macOS 运行 `OILSTUDIO_SKILL_VERSION=0.17.2 oilstudio status`，Windows PowerShell 运行 `$env:OILSTUDIO_SKILL_VERSION='0.17.2'; oilstudio status`）。
    - 命令不存在：
      - macOS：运行 Oil Studio 官网的安装脚本 `curl -fsSL https://studio.oiloil.org/agent/install.sh | sh`，运行前告诉用户这是在安装 Oil Studio 命令行。Mac App Store 版会直接装好，装好后重新运行这一步；脚本提示官网版自带命令行时，请用户在 Oil Studio「设置 › AI Agent」里点「安装」，然后停止；提示没有找到 Oil Studio 或版本还不支持时，把提示转告用户并停止。
      - Windows：请用户在 Oil Studio「设置 › AI Agent」里点「安装」（会将命令行装到 `%USERPROFILE%\.local\bin\oilstudio.exe`），装好并确认 PATH 生效后重新运行这一步；未安装 Oil Studio 时请用户先安装并停止。
@@ -210,6 +210,8 @@ oilstudio subtitles apply "<工程>" "$WORK/05-subtitle-edits.json" --plan "$WOR
    - `utterances[].audio` 包含置信度、字速、响度、句内停顿与未识别人声；`screen` 是画面 OCR 时间线。它们是证据，不直接决定删减，不把未识别当成应删除。
    - 听原声：`oilstudio audio <工程> --source-ms <起>,<止> --out <wav>`，最长 60 秒。
    - 看画面（仅在画面或词义有疑点时按需抽帧，避免无条件全片多段采样）：`oilstudio frame <工程> --source-ms <毫秒> --zoom none --text --out <png>`；看一段用 `oilstudio storyboard <工程> --utterances <起>-<止> --out <png>` 或 `--source-ms <起>,<止>`，最长 40 秒。`--every 1000` 控制截图间隔，`--no-frames` 只看声音和文字。
+   - 将停顿和相邻的语气词剪点一起验证。遇到 `shortRemainders` 或 `omittedAdjacentPauses`，不要删掉停顿剪点来通过核验。恢复草案剪点，复听源时间间隙和两端；ASR 词尾可能延伸进静音，`overlappingWords` 仅供定位。仅在确认无语音、操作或系统声需要保留时才扩展剪点，否则在方案中写明 `keep` / `review` 和理由。回查长段未剪的口播，复听标点附近的停顿。
+
 4. 按 [提案格式](references/proposal-formats.md) 将可执行 `cut`、需要调整的 `zooms` 等写入 `plan.json`。会约束相邻剪点的 `keep` / `review` 也留在方案里，其余保留与复核记录写入 `filler-audit.json`。运行 `scripts/verify_plan.py` 核对覆盖率、剪点扩展与校验异常，统计整段覆盖、单独删减、保留和待复核。不能只挑少数长“呃”，或只报停顿数量就结束精剪。重叠删减不重复计时；没有可执行修改时不提交空方案。
 5. 修正所有 `rejected` 后重新校验；`uncheckedByDefault` 留给用户复核，可通过条目里的 `matchedActivity` 查看具体命中的操作类型（如 `click`、`mouseUp`、`key`、`screenChange`）与源时间。
    - `cutAdjustments` 包含已核对的字词接缝校准和严格静音收尾；试听、提交与字幕预投影使用同一套范围。`boundaryReviews` 表示边界外仍有未确认可删的内容，已保留并写入条目说明；核对这些具体接缝，不把“方案已应用”当作“所有碎片已消除”。

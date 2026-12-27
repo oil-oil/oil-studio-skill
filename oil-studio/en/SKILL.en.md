@@ -2,7 +2,7 @@
 name: oil-studio
 description: "Record and edit local macOS and Windows Oil Studio projects: demos, fine cuts, 3D tilt, loupes, spotlights, portrait layouts, B-roll, overlays, redactions, captions, chapters, narration, and MP4/MOV/M4V clip import. 用 Oil Studio 录制与剪辑本机录屏工程、调整 3D 倾斜、放大镜、聚光灯、人像轨和替换画面、导入视频切片段与导出成片；提到 Oil Studio 或录屏工程时使用，不用于普通视频快剪或直接修改工程包文件。"
 metadata:
-  version: 0.17.1
+  version: 0.17.2
   minAppVersion: 0.3.74
 ---
 
@@ -20,7 +20,7 @@ Branch by platform at entry; the rest of the editing, captioning, proposal, and 
 
 | Platform difference | macOS | Windows |
 | --- | --- | --- |
-| Version check | `OILSTUDIO_SKILL_VERSION=0.17.1 oilstudio status` | PowerShell: `$env:OILSTUDIO_SKILL_VERSION='0.17.1'; oilstudio status` |
+| Version check | `OILSTUDIO_SKILL_VERSION=0.17.2 oilstudio status` | PowerShell: `$env:OILSTUDIO_SKILL_VERSION='0.17.2'; oilstudio status` |
 | Missing CLI install | `curl -fsSL https://studio.oiloil.org/agent/install.sh \| sh` or Settings › AI Agent → Install | Settings › AI Agent → Install (installs to `%USERPROFILE%\.local\bin\oilstudio.exe`) |
 | Launch app | `open -a "Oil Studio"` | Start Menu or install path (`Oil Studio`) |
 | Run bundled Python scripts | `python3 -B "<skill-dir>/scripts/..."` | `py -3 -B "<skill-dir>\scripts\..."` |
@@ -32,7 +32,7 @@ Branch by platform at entry; the rest of the editing, captioning, proposal, and 
 
 This Skill requires Oil Studio 0.3.74 on macOS or 0.3.74-beta.1 on Windows. Check `app.version` even when the Skill is compatible. If missing, open the client and check again. If older, request an update. Bold and 25° need a later release.
 
-1. Run the version check using this file's frontmatter `metadata.version` (`OILSTUDIO_SKILL_VERSION=0.17.1 oilstudio status` on macOS, or `$env:OILSTUDIO_SKILL_VERSION='0.17.1'; oilstudio status` in Windows PowerShell).
+1. Run the version check using this file's frontmatter `metadata.version` (`OILSTUDIO_SKILL_VERSION=0.17.2 oilstudio status` on macOS, or `$env:OILSTUDIO_SKILL_VERSION='0.17.2'; oilstudio status` in Windows PowerShell).
    - If the command is missing:
      - On macOS, run the installer from the Oil Studio website, `curl -fsSL https://studio.oiloil.org/agent/install.sh | sh`, and first tell the user that it installs the Oil Studio command line. The Mac App Store edition installs directly; run this step again afterward. If the installer says the website edition includes the command line, ask the user to choose Install in Settings › AI Agent in Oil Studio, then stop. If it says Oil Studio isn't installed or this version isn't supported yet, report that to the user and stop.
      - On Windows, ask the user to open Settings › AI Agent in Oil Studio and choose Install (which installs `%USERPROFILE%\.local\bin\oilstudio.exe`), then rerun this step once PATH is updated. If Oil Studio isn't installed, ask the user to install it and stop.
@@ -208,6 +208,8 @@ For chapters on videos longer than 3 minutes (180000 ms) without existing chapte
    - `utterances[].audio` provides confidence, pace, loudness, internal pauses, and unrecognized speech. `screen` provides OCR over time. These are evidence, never automatic reasons to delete.
    - Listen with `oilstudio audio <project> --source-ms <start>,<end> --out <wav>`; maximum 60 seconds.
    - Inspect visually only when there is genuine screen or wording ambiguity (avoid unconditional multi-segment visual sampling): `oilstudio frame <project> --source-ms <milliseconds> --zoom none --text --out <png>`. For a range, use `oilstudio storyboard <project> --utterances <first>-<last> --out <png>` or `--source-ms <start>,<end>`; maximum 40 seconds. `--every 1000` controls sampling; `--no-frames` shows only audio and text.
+   - Validate pauses together with adjacent filler cuts. For `shortRemainders` or `omittedAdjacentPauses`, restore the draft pause instead of dropping it to pass verification. Listen to the gap and both edges. ASR word ends may extend into silence, so use `overlappingWords` only to locate it. Extend a cut only after ruling out speech, relevant actions and system audio. Otherwise record a reasoned `keep` / `review` in the plan. Listen around punctuation in long uncut stretches.
+
 4. Follow [Proposal formats](references/proposal-formats.md). Put executable `cut` decisions and requested changes such as `zooms` in `plan.json`. Keep `keep` / `review` decisions that protect adjacent cut boundaries in the plan. Record the remaining retained or review items in `filler-audit.json`. Run `scripts/verify_plan.py` to check coverage, cut expansions, and validation issues, then report passage-covered, individually cut, retained, and review candidates. Selecting only a few long hesitations or reporting silence counts is not a complete fine cut. Do not double-count overlaps or submit an empty executable plan.
 5. Fix all `rejected` results and validate again; leave `uncheckedByDefault` for review, and inspect each item's `matchedActivity` to see the exact event kind (`click`, `mouseUp`, `key`, `screenChange`) and source time that triggered protection.
    - `cutAdjustments` reports verified word-boundary alignment and strict silence cleanup. Preview, submission, and caption projection use the same ranges. `boundaryReviews` identifies content outside a cut that could not be verified for removal; it stays in the video and is noted on the decision. Check those specific joins rather than treating successful application as proof that every fragment is gone.

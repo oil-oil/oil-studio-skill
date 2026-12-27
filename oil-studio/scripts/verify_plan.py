@@ -449,6 +449,40 @@ def audit_protection_conflicts(adjustments, context, plan, audit, coverage_repor
     return conflicts
 
 
+def omitted_adjacent_pauses(context, plan):
+    """Flag dropped pause suggestions next to semantic cuts without inferring acoustic safety."""
+    if not context.get("pauses") or plan.get("clip"):
+        return []
+    utterances = context.get("utterances", [])
+    positions = {u["id"]: i for i, u in enumerate(utterances)}
+    decisions, semantic = [], []
+    for index, row in enumerate(plan.get("decisions", [])):
+        bounds = cov.resolve_range(row, positions, utterances, f"decisions[{index}]")
+        decisions.append(bounds)
+        if (row["decision"] == "cut" and row.get("confidence") in ("high", "medium")
+                and row.get("category") != "silence"):
+            semantic.append(bounds)
+    if not semantic:
+        return []
+    visible = cov.merged((s["sourceStartMs"], s["sourceEndMs"]) for s in context.get("slices", []))
+    missing = []
+    for row in cov.object_rows(context["pauses"], "pauses"):
+        start, end = row.get("sourceStartMs"), row.get("sourceEndMs")
+        if type(start) is not int or type(end) is not int or not 0 <= start <= end:
+            raise ValueError("pauses must contain non-decreasing integer source milliseconds")
+        if end == start or has_positive_overlap(decisions, start, end):
+            continue
+        for left, right in semantic:
+            gap = (end, left) if end <= left else (right, start)
+            if not 0 <= gap[1] - gap[0] <= SHORT_REMAINDER_THRESHOLD_MS:
+                continue
+            if visible and not cov.contains(visible, [(min(start, left), max(end, right))]):
+                continue
+            missing.append({"sourceMs": [start, end], "gapMs": list(gap), "adjacentCutMs": [left, right]})
+            break
+    return missing
+
+
 def verify(context, plan, audit=None):
     coverage_report = cov.check(context, plan, audit=audit)
     unresolved = [c for c in coverage_report["candidates"] if c["status"] == "unresolved"]
@@ -459,10 +493,19 @@ def verify(context, plan, audit=None):
         "counts": coverage_report["counts"],
         "unresolved": unresolved,
     }
+    missing = omitted_adjacent_pauses(context, plan)
+    if missing:
+        coverage_report["ok"] = coverage_summary["ok"] = False
+        coverage_report["omittedAdjacentPauses"] = missing
+        coverage_summary["omittedAdjacentPauses"] = missing
+        coverage_summary["pauseHint"] = (
+            "Restore the pause cut and validate both cuts together. Listen before extending across "
+            "an unresolved gap. Record a reasoned keep/review for an intentional pause in the plan."
+        )
     if silence_overlaps:
         coverage_summary["silenceOverlaps"] = silence_overlaps
     output = {
-        "ok": coverage_report["ok"],
+        "ok": coverage_summary["ok"],
         "coverage": coverage_summary,
     }
     return output, coverage_report
@@ -495,7 +538,7 @@ def main():
             if remainders:
                 summary["shortRemainders"] = remainders
                 summary["shortRemaindersHint"] = (
-                    "Bridge or widen adjacent cuts to absorb short fragments, or mark intentional short "
+                    "Do not drop a pause to clear this error. Listen to the gap before bridging. Mark intentional short "
                     "speech as keep/review in plan.json or audit.json."
                 )
                 summary["ok"] = False
@@ -521,7 +564,7 @@ def main():
             if remainders:
                 val_summary["shortRemainders"] = remainders
                 val_summary["shortRemaindersHint"] = (
-                    "Bridge or widen adjacent cuts to absorb short fragments, or mark intentional short "
+                    "Do not drop a pause to clear this error. Listen to the gap before bridging. Mark intentional short "
                     "speech as keep/review in plan.json or audit.json."
                 )
             val_summary["ok"] = val_summary["ok"] and not validation_exit and not conflicts and not remainders
