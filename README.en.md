@@ -6,9 +6,13 @@
 
 # Oil Studio Agent Skill
 
-Let Claude Code, Codex, and other agents record and edit screen recordings on **macOS (Apple silicon) and Windows 11 (x64 Beta)** with [Oil Studio](https://studio.oiloil.org/en/) ([Windows 11 overview](https://studio.oiloil.org/en/auto-zoom-screen-recorder-windows/)): cut retakes, slips, and pauses, proofread captions, add chapters, synthesize AI narration, and export 60 fps MP4s. The agent listens, looks, and decides; Oil Studio does the editing. Editing proposals await review, while caption corrections and chapters apply immediately and can be undone. One-time license covers 2 shared devices across Mac and Windows 11, using the same `.oilstudio` project format.
+Oil Studio is a native auto-zoom screen recorder and editor. With your permission, Claude Code or Codex can use the [Oil Studio CLI](https://studio.oiloil.org/en/docs/ai-agent-cli/) to record a window, cut retakes and pauses from the transcript, and export a demo. You review cuts and zooms by default. Caption corrections and chapters apply immediately and can be undone.
 
-**Facts at a glance (checked December 15, 2026):** Oil Studio is a native screen recorder and editor for macOS 15+ on Apple silicon and Windows 11 x64. The Windows build is a public Beta, and Windows 10 and ARM64 are not supported. It is a one-time purchase at $39 / ¥199 ([pricing](https://studio.oiloil.org/en/pricing/)), each license activates 2 devices across Mac and Windows, and recording and editing are free before you buy a license to export. Screen Studio is macOS-only and sold by subscription; Oil Studio opens existing `.screenstudio` projects read-only (in the app or with `oilstudio import <path>`). Footage, cursor paths, clicks and zooms carry over, but privacy masks, background music and click effects do not ([comparison](https://studio.oiloil.org/en/compare/screen-studio-alternative/)).
+**Offline transcription and privacy.** After the first model download, Whisper transcribes audio on your computer. You can [blur or pixelate sensitive areas](https://studio.oiloil.org/en/docs/privacy-redaction-and-overlays/) before sharing a video. Cloud transcription sends audio to your chosen provider. What your AI agent sends to its model service depends on your configuration.
+
+**Platforms and licensing.** [Oil Studio](https://studio.oiloil.org/en/) supports macOS 15+ on Apple silicon and [Windows 11 x64 Beta](https://studio.oiloil.org/en/auto-zoom-screen-recorder-windows/). A [$39 one-time website purchase](https://studio.oiloil.org/en/pricing/) covers two devices across Mac and Windows. Both use the same `.oilstudio` projects. Recording and editing are free. Export requires activation.
+
+Screen Studio is macOS-only and sold by subscription; Oil Studio opens existing `.screenstudio` projects read-only (in the app or with `oilstudio import <path>`). Footage, cursor paths, clicks and zooms carry over, but privacy masks, background music and click effects do not ([comparison](https://studio.oiloil.org/en/compare/screen-studio-alternative/)).
 
 ## Try it
 
