@@ -6,15 +6,15 @@
 
 # Oil Studio Agent Skill
 
-With your permission, Claude Code or Codex can use the [Oil Studio CLI](https://studio.oiloil.org/en/docs/ai-agent-cli/) to record a window, cut retakes and pauses from the transcript, and export a demo. You review cuts and zooms by default. Caption corrections and chapters apply immediately and can be undone.
+Oil Studio is a native auto-zoom screen recorder and editor. With your permission, Claude Code or Codex can use the [Oil Studio CLI](https://studio.oiloil.org/en/docs/ai-agent-cli/) to record a window, cut retakes and pauses from the transcript, and export a demo. You review cuts and zooms by default. Caption corrections and chapters apply immediately and can be undone.
 
 **Offline transcription and privacy.** After the first model download, Whisper transcribes audio on your computer. You can [blur or pixelate sensitive areas](https://studio.oiloil.org/en/docs/privacy-redaction-and-overlays/) before sharing a video. Cloud transcription sends audio to your chosen provider. What your AI agent sends to its model service depends on your configuration.
 
-**Platforms and licensing.** [Oil Studio](https://studio.oiloil.org/en/) supports macOS 15+ on Apple silicon and [Windows 11 x64 Beta](https://studio.oiloil.org/en/auto-zoom-screen-recorder-windows/). A [one-time website purchase](https://studio.oiloil.org/en/pricing/) covers two devices across Mac and Windows. Both use the same `.oilstudio` projects. Recording and editing are free. Export requires activation.
+**Platforms and licensing.** [Oil Studio](https://studio.oiloil.org/en/) supports macOS 15+ on Apple silicon and [Windows 11 x64 Beta](https://studio.oiloil.org/en/auto-zoom-screen-recorder-windows/). A [$39 one-time website purchase](https://studio.oiloil.org/en/pricing/) covers two devices across Mac and Windows. Both use the same `.oilstudio` projects. Recording and editing are free. Export requires activation.
 
 Screen Studio is macOS-only and sold by subscription; Oil Studio opens existing `.screenstudio` projects read-only (in the app or with `oilstudio import <path>`). Footage, cursor paths, clicks and zooms carry over, but privacy masks, background music and click effects do not ([comparison](https://studio.oiloil.org/en/compare/screen-studio-alternative/)).
 
-> **中文简介：** 让 Claude Code、Codex 等 AI Agent 调用支持 **macOS（Apple 芯片）与 Windows 11（x64 Beta）** 的跨平台原生录屏与剪辑工具 [Oil Studio](https://studio.oiloil.org)（[Windows 专题页](https://studio.oiloil.org/auto-zoom-screen-recorder-windows/)）自动录制应用演示、按文字稿精剪重说与口误、收紧停顿、校对并翻译字幕、生成章节与 AI 配音，并导出 60 fps 成片。1 份买断授权支持 2 台设备（Mac 与 Windows 互通，共用 `.oilstudio` 工程格式）。详见下方[简体中文说明](#简体中文)。
+> **中文简介：** 让 Claude Code、Codex 等 AI Agent 调用支持 **macOS（Apple 芯片）与 Windows 11（x64 Beta）** 的跨平台原生录屏与剪辑工具 [Oil Studio](https://studio.oiloil.org)（[Windows 专题页](https://studio.oiloil.org/auto-zoom-screen-recorder-windows/)）自动录制应用演示、按文字稿精剪重说与口误、收紧停顿、校对并翻译字幕、生成章节与 AI 配音，并导出 60 fps 成片。官网版 ¥199 一次买断，可激活 2 台设备（Mac 与 Windows 互通，共用 `.oilstudio` 工程格式）。详见下方[简体中文说明](#简体中文)。
 
 ## Try it
 
@@ -143,7 +143,7 @@ The Skill is open source under the [MIT License](LICENSE). The Oil Studio app is
 
 首次下载模型后，Whisper 可以在本机离线转录。分享视频前，你可以[给敏感区域加模糊或马赛克](https://studio.oiloil.org/docs/privacy-redaction-and-overlays/)。云端转录会把音频发给所选服务。AI Agent 是否将内容发给模型服务，取决于你的配置。
 
-[Oil Studio](https://studio.oiloil.org/) 支持 macOS 15 及以上版本（Apple 芯片）和 [Windows 11 x64 公测版](https://studio.oiloil.org/auto-zoom-screen-recorder-windows/)。[官网版一次买断](https://studio.oiloil.org/pricing/)，可激活两台设备，Mac 和 Windows 互通，共用 `.oilstudio` 工程格式。录制和剪辑免费，导出需要激活。
+[Oil Studio](https://studio.oiloil.org/) 支持 macOS 15 及以上版本（Apple 芯片）和 [Windows 11 x64 公测版](https://studio.oiloil.org/auto-zoom-screen-recorder-windows/)。[官网版 ¥199 一次买断](https://studio.oiloil.org/pricing/)，可激活两台设备，Mac 和 Windows 互通，共用 `.oilstudio` 工程格式。录制和剪辑免费，导出需要激活。
 
 Screen Studio 只支持 macOS、采用订阅制；Oil Studio 可以只读打开已有的 `.screenstudio` 工程（在应用里打开，或运行 `oilstudio import <路径>`），原片、光标轨迹、点击和缩放会迁移过来，隐私遮罩、背景音乐和点击特效不会迁移（[对比页](https://studio.oiloil.org/compare/screen-studio-alternative/)）。
 

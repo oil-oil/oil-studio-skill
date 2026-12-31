@@ -6,11 +6,11 @@
 
 # Oil Studio Agent Skill
 
-With your permission, Claude Code or Codex can use the [Oil Studio CLI](https://studio.oiloil.org/en/docs/ai-agent-cli/) to record a window, cut retakes and pauses from the transcript, and export a demo. You review cuts and zooms by default. Caption corrections and chapters apply immediately and can be undone.
+Oil Studio is a native auto-zoom screen recorder and editor. With your permission, Claude Code or Codex can use the [Oil Studio CLI](https://studio.oiloil.org/en/docs/ai-agent-cli/) to record a window, cut retakes and pauses from the transcript, and export a demo. You review cuts and zooms by default. Caption corrections and chapters apply immediately and can be undone.
 
 **Offline transcription and privacy.** After the first model download, Whisper transcribes audio on your computer. You can [blur or pixelate sensitive areas](https://studio.oiloil.org/en/docs/privacy-redaction-and-overlays/) before sharing a video. Cloud transcription sends audio to your chosen provider. What your AI agent sends to its model service depends on your configuration.
 
-**Platforms and licensing.** [Oil Studio](https://studio.oiloil.org/en/) supports macOS 15+ on Apple silicon and [Windows 11 x64 Beta](https://studio.oiloil.org/en/auto-zoom-screen-recorder-windows/). A [one-time website purchase](https://studio.oiloil.org/en/pricing/) covers two devices across Mac and Windows. Both use the same `.oilstudio` projects. Recording and editing are free. Export requires activation.
+**Platforms and licensing.** [Oil Studio](https://studio.oiloil.org/en/) supports macOS 15+ on Apple silicon and [Windows 11 x64 Beta](https://studio.oiloil.org/en/auto-zoom-screen-recorder-windows/). A [$39 one-time website purchase](https://studio.oiloil.org/en/pricing/) covers two devices across Mac and Windows. Both use the same `.oilstudio` projects. Recording and editing are free. Export requires activation.
 
 Screen Studio is macOS-only and sold by subscription; Oil Studio opens existing `.screenstudio` projects read-only (in the app or with `oilstudio import <path>`). Footage, cursor paths, clicks and zooms carry over, but privacy masks, background music and click effects do not ([comparison](https://studio.oiloil.org/en/compare/screen-studio-alternative/)).
 
